@@ -10,6 +10,8 @@ import {
   dialogAnswer,
   dialogButtonLabel,
   dialogOf,
+  fansOf,
+  isFanPath,
   NOZZLE_PATH,
   numberAt,
   activeHeadOf,
@@ -354,5 +356,78 @@ describe('toolArgument', () => {
   it('counts a head from 0', () => {
     expect(toolArgument(0)).toBe('0');
     expect(toolArgument(4)).toBe('4');
+  });
+});
+
+describe('fansOf', () => {
+  const reading =
+    (held: Record<string, number>) =>
+    (path: string): number | undefined =>
+      held[path];
+
+  // Every head has a print fan and a hotend fan, so a printer that has not
+  // sent their speeds yet still lists them, as unknown.
+  it('always lists the two fans of the head', () => {
+    expect(fansOf(reading({}), 0)).toEqual([
+      { fan: 'print', rpm: undefined },
+      { fan: 'hotend', rpm: undefined },
+    ]);
+  });
+
+  it('reads the fans of the head it is given', () => {
+    const fans = fansOf(
+      reading({
+        '/tools/0/print_fan_rpm': 100,
+        '/tools/1/print_fan_rpm': 4200,
+        '/tools/1/heatbreak_fan_rpm': 6100,
+      }),
+      1,
+    );
+
+    expect(fans).toEqual([
+      { fan: 'print', rpm: 4200 },
+      { fan: 'hotend', rpm: 6100 },
+    ]);
+  });
+
+  // A CORE One reports its two chamber fans. A fan that stands still reads 0,
+  // and is still listed.
+  it('lists the chamber fans of a printer that reports them', () => {
+    const fans = fansOf(
+      reading({
+        '/tools/0/print_fan_rpm': 0,
+        '/tools/0/heatbreak_fan_rpm': 5000,
+        '/chamber/fan_1_rpm': 0,
+        '/chamber/fan_2_rpm': 3100,
+      }),
+      0,
+    );
+
+    expect(fans.map((fan) => [fan.fan, fan.rpm])).toEqual([
+      ['print', 0],
+      ['hotend', 5000],
+      ['chamber1', 0],
+      ['chamber2', 3100],
+    ]);
+  });
+
+  // An XL reports its filtration fan only while its enclosure is on.
+  it('lists the filtration fan only while the printer reports it', () => {
+    const fans = fansOf(reading({ '/enclosure/fan_rpm': 1500 }), 0);
+
+    expect(fans.at(-1)).toEqual({ fan: 'filtration', rpm: 1500 });
+    expect(fansOf(reading({}), 0).map((fan) => fan.fan)).not.toContain(
+      'filtration',
+    );
+  });
+
+  it('knows a fan path from any other', () => {
+    expect(isFanPath('/tools/2/print_fan_rpm')).toBe(true);
+    expect(isFanPath('/tools/0/heatbreak_fan_rpm')).toBe(true);
+    expect(isFanPath('/chamber/fan_1_rpm')).toBe(true);
+    expect(isFanPath('/enclosure/fan_rpm')).toBe(true);
+    expect(isFanPath('/chamber/fan_pwm_target')).toBe(false);
+    expect(isFanPath('/tools/0.1/print_fan_rpm')).toBe(false);
+    expect(isFanPath('/tools/0/nozzle_temp')).toBe(false);
   });
 });

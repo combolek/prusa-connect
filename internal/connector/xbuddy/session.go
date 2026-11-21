@@ -240,6 +240,9 @@ type Session struct {
 	// chamberReported is whether the chamber reading in the tree is one this
 	// session wrote. Only the telemetry dispatch reads and writes it.
 	chamberReported bool
+	// filtrationFanReported is whether the filtration fan speed in the tree is
+	// one this session wrote. Only the telemetry dispatch reads and writes it.
+	filtrationFanReported bool
 	// storagesReported is whether the connection held now has answered an
 	// INFO, and storagesChanged wakes a reader when an INFO moves either.
 	storagesReported bool

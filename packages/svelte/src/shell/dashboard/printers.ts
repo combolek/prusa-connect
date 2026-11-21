@@ -3,7 +3,7 @@
 // the same row keeps a card and the listing in agreement about every state.
 import type { DeviceIssueEntry } from '../../data';
 import type { Device } from '../../domain';
-import { PRINTER_STATE_SEVERITY } from '../../domain';
+import { currentHeadOf, isFanPath, PRINTER_STATE_SEVERITY } from '../../domain';
 import { printerRowOf } from '../printers/presentation';
 import type { PrinterRow } from '../printers/types';
 
@@ -12,7 +12,31 @@ export interface PrinterView extends PrinterRow {
   /** Seconds until the print ends, absent when nothing is printing. */
   readonly remaining: number | undefined;
   readonly tags: readonly string[];
+  /**
+   * The head printing now, else head 0. Its nozzle is the one the card shows,
+   * so its fans are too.
+   */
+  readonly head: number;
+  /**
+   * The speed of each fan in the record, by path. A card that shows fans
+   * reads the live stream first and this second.
+   */
+  readonly fanSpeeds: Readonly<Record<string, number>>;
 }
+
+/** Reads the record as a telemetry store with nothing live in it. */
+const SNAPSHOT_ONLY = { value: (): undefined => undefined };
+
+/** The fan speeds a record holds, by path. */
+const fanSpeedsOf = (device: Device): Readonly<Record<string, number>> =>
+  Object.fromEntries(
+    Object.entries(device.state).filter(
+      (entry): entry is [string, number] =>
+        isFanPath(entry[0]) &&
+        typeof entry[1] === 'number' &&
+        Number.isFinite(entry[1]),
+    ),
+  );
 
 /**
  * The words of an issue's reason, from the server's vocabulary, or undefined
@@ -36,6 +60,8 @@ export const viewOf = (device: Device, issueOf?: IssueWords): PrinterView => {
         ? Math.round(left / 1000)
         : undefined,
     tags: device.tags ?? [],
+    head: currentHeadOf(SNAPSHOT_ONLY, device),
+    fanSpeeds: fanSpeedsOf(device),
   };
 };
 

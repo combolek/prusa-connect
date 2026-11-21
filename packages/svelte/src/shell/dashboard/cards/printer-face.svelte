@@ -1,7 +1,7 @@
 <!--
   One printer, as a tile draws it: the drawing or a still frame, its name and
   state, the print with its bar and the time left, the heaters and the
-  material.
+  material, and the speeds of its fans.
 
   It reads like the core's own printer card, from the same primitives, so a
   printer on a dashboard is the printer a person knows from the Printers
@@ -12,11 +12,20 @@
   of the box it sits in (frontend-css.md, container queries): the drawing
   shows once there is room beside the name, and the heaters fold under each
   other in a narrow tile. In a tile of many printers the heaters and the
-  material go last, under the print.
+  material go last, under the print. Only a tile of one printer hands the face
+  its fans, because only it follows the printer's live readings.
 -->
 <script lang="ts">
-  import { formatDate, formatDuration, formatUnit } from '../../../i18n';
+  import FanIcon from '@lucide/svelte/icons/fan';
+
   import {
+    formatDate,
+    formatDuration,
+    formatNumber,
+    formatUnit,
+  } from '../../../i18n';
+  import {
+    type FanReading,
     PRINTER_STATE_LABEL_KEY,
     type PrinterSeverityTier,
   } from '../../../domain';
@@ -42,6 +51,7 @@
   import { dashboardContext } from '../context';
   import type { Picture, PrinterField } from './config';
   import JobBar from './job-bar.svelte';
+  import { FAN_LABEL, FAN_NAME } from './labels';
 
   let {
     view,
@@ -49,6 +59,8 @@
     picture = 'art',
     frame,
     dense = false,
+    fans = [],
+    fansNote,
   }: {
     view: PrinterView;
     fields: readonly PrinterField[];
@@ -57,6 +69,10 @@
     frame?: string | undefined;
     /** Drawn inside a tile of many printers, where every line counts. */
     dense?: boolean;
+    /** The printer's fans and their speeds, from a tile that follows it live. */
+    fans?: readonly FanReading[];
+    /** Why the speeds of the fans are not live, while they are not. */
+    fansNote?: string | undefined;
   } = $props();
 
   const { clock } = dashboardContext();
@@ -65,6 +81,18 @@
   const BOX =
     'flex min-w-0 items-center justify-center rounded-sm border border-border px-1.5 py-1';
   const VALUE = 'flex min-w-0 items-center truncate tabular-nums';
+  // A fan's box carries its name, because every fan has the same glyph. The
+  // name sits over the speed: side by side they need about ten rem, and a
+  // narrow face would cut "Chamber 1" and "Chamber 2" to the same word.
+  const FAN_BOX =
+    'flex min-w-0 flex-col items-center gap-0.5 rounded-sm border border-border px-1.5 py-1';
+
+  // A box needs about six rem, so two fit in a row in the narrowest face. The
+  // fans go two to a row until the face has room for all of them in one.
+  const FAN_COLUMNS: Readonly<Record<number, string>> = {
+    3: '@xs/face:grid-cols-3',
+    4: '@md/face:grid-cols-4',
+  };
 
   // The words of an issue take the tint of how loud it is. Only the two
   // loudest tiers have one, which is the rule the core's printer cards follow.
@@ -99,6 +127,7 @@
   const showsHeat = $derived(
     shows('nozzle') || shows('bed') || showsChamber || shows('material'),
   );
+  const showsFans = $derived(shows('fans') && fans.length > 0);
 
   // The clock moves the time of day the print ends. One timer serves every
   // face on the page.
@@ -314,6 +343,43 @@
         </div>
       {/if}
     </dl>
+  {/if}
+
+  {#if showsFans}
+    <dl
+      aria-label={t('dashboard.printer.fans')}
+      data-part="printer-fans"
+      class={[
+        'grid grid-cols-2 gap-2 font-mono text-xs',
+        FAN_COLUMNS[fans.length],
+        !showsHeat && 'mbs-auto',
+      ]}
+    >
+      {#each fans as reading (reading.fan)}
+        <div class={FAN_BOX} title={t(FAN_NAME[reading.fan])}>
+          <dt
+            class="flex max-w-full min-w-0 items-center text-muted-foreground"
+          >
+            <FanIcon aria-hidden="true" class="me-1 size-3.5 shrink-0" />
+            <span aria-hidden="true" class="truncate"
+              >{t(FAN_LABEL[reading.fan])}</span
+            >
+            <span class="sr-only">{t(FAN_NAME[reading.fan])}</span>
+          </dt>
+          <dd class="max-w-full truncate tabular-nums">
+            {#if reading.rpm === undefined}&mdash;{:else}{t(
+                'dashboard.printer.rpm',
+                { rpm: formatNumber(reading.rpm) },
+              )}{/if}
+          </dd>
+        </div>
+      {/each}
+    </dl>
+    {#if fansNote !== undefined}
+      <p data-part="printer-fans-note" class="text-xs text-muted-foreground">
+        {fansNote}
+      </p>
+    {/if}
   {/if}
 
   {#if shows('issue') && view.statusNote !== undefined}

@@ -8,18 +8,22 @@
 // it again when the set changes (ADR-20261008-sww rule 26).
 //
 // Each printer also gets the stored readings of the last hour, of the charted
-// paths only, read once when it is first followed (ADR-20261008-sww rule 27).
+// paths only, read once when a chart first follows it (ADR-20261008-sww rule
+// 27). A card that shows a printer's fans reads no history. It keeps only the
+// newest speed of each fan, from the same stream.
 //
 // A class, because every chart of a page shares it (svelte-5.md). The client
 // and the timers come in through the constructor, so a test drives it with
 // no socket and no clock.
 import type { EventSubscription, StreamEvent } from '@prusa/connect';
+import { SvelteMap } from 'svelte/reactivity';
 
 import {
   BED_PATH,
   BED_TARGET_PATH,
   CHAMBER_PATH,
   CHAMBER_TARGET_PATH,
+  isFanPath,
   mergeSeries,
   NOZZLE_PATH,
   NOZZLE_TARGET_PATH,
@@ -29,6 +33,7 @@ import { DeviceSamples, SAMPLES_PAGE_LIMIT } from './device-samples.svelte';
 import { type DataFault, faultOf } from './fault';
 import { type HistoryClient, windowEndingNow } from './services/history';
 import {
+  removalOf,
   sampleOf,
   TELEMETRY_EVENTS,
   type TelemetryClient,
@@ -71,6 +76,15 @@ export interface SharedTelemetryOptions {
   readonly maxDevices?: number;
 }
 
+/** What a card that follows a printer needs of it. */
+export interface FollowOptions {
+  /**
+   * Whether to read the stored readings of the last hour, which a chart needs
+   * and a card of fan speeds does not. True when not given.
+   */
+  readonly history?: boolean;
+}
+
 /**
  * The live points of one path of one printer. Each path has its own state, so
  * a frame redraws only the charts that read the path it grew, and not every
@@ -95,8 +109,16 @@ class LivePath {
 interface Followed {
   holders: number;
   readonly stored: DeviceSamples;
+  /** Whether the stored readings were asked for. Only a chart asks. */
+  historyRead: boolean;
   /** One live series per charted path. A path no chart draws has none. */
   readonly live: Readonly<Record<string, LivePath>>;
+  /**
+   * The newest speed of each fan, by path, and `null` for a fan whose node
+   * the printer removed. A map with a signal per key, so a frame redraws only
+   * the box of the fan it moved.
+   */
+  readonly fans: SvelteMap<string, number | null>;
 }
 
 const livePaths = (): Readonly<Record<string, LivePath>> =>
@@ -150,20 +172,31 @@ export class SharedTelemetry {
    * go. A printer past the most a page follows answers undefined, and the
    * chart says so.
    */
-  follow(deviceId: string): (() => void) | undefined {
+  follow(
+    deviceId: string,
+    options: FollowOptions = {},
+  ): (() => void) | undefined {
     let held = this.#followed.get(deviceId);
     if (held === undefined) {
       if (this.#followed.size >= this.#max) return undefined;
-      const stored = new DeviceSamples(this.#client, deviceId);
-      void stored.load({
+      held = {
+        holders: 0,
+        stored: new DeviceSamples(this.#client, deviceId),
+        historyRead: false,
+        live: livePaths(),
+        fans: new SvelteMap(),
+      };
+      this.#followed.set(deviceId, held);
+      this.#count = this.#followed.size;
+      this.#schedule();
+    }
+    if (options.history !== false && !held.historyRead) {
+      held.historyRead = true;
+      void held.stored.load({
         ...windowEndingNow(HISTORY_HOURS),
         limit: SAMPLES_PAGE_LIMIT,
         metrics: CHARTED_PATHS,
       });
-      held = { holders: 0, stored, live: livePaths() };
-      this.#followed.set(deviceId, held);
-      this.#count = this.#followed.size;
-      this.#schedule();
     }
     held.holders += 1;
 
@@ -185,6 +218,16 @@ export class SharedTelemetry {
     return mergeSeries(stored, live);
   }
 
+  /**
+   * The newest speed of one fan of a followed printer, in revolutions per
+   * minute. Undefined while no frame has carried it, and `null` once the
+   * printer removed the node, so a reader does not fall back to an older
+   * snapshot of a fan that is gone.
+   */
+  fanSpeed(deviceId: string, path: string): number | null | undefined {
+    return this.#followed.get(deviceId)?.fans.get(path);
+  }
+
   /** True while the stored readings of one printer are being read. */
   loading(deviceId: string): boolean {
     return this.#followed.get(deviceId)?.stored.loading ?? false;
@@ -192,13 +235,29 @@ export class SharedTelemetry {
 
   /**
    * Applies one frame. Public so a test drives the store with no socket. A
-   * frame about a printer nobody follows, or a path no chart draws, is
-   * dropped. A frame changes the one series it belongs to.
+   * frame about a printer nobody follows, or a path no chart draws and no
+   * card reads as a fan, is dropped. A frame changes the one series or the
+   * one fan it belongs to.
    */
   apply(event: StreamEvent): void {
     const sample = sampleOf(event);
-    if (sample === undefined || typeof sample.value !== 'number') return;
-    const live = this.#followed.get(sample.deviceId)?.live[sample.path];
+    if (sample === undefined) {
+      const removed = removalOf(event);
+      if (removed !== undefined && isFanPath(removed.path)) {
+        this.#followed.get(removed.deviceId)?.fans.set(removed.path, null);
+      }
+
+      return;
+    }
+    if (typeof sample.value !== 'number') return;
+    const held = this.#followed.get(sample.deviceId);
+    if (held === undefined) return;
+    if (isFanPath(sample.path)) {
+      held.fans.set(sample.path, sample.value);
+
+      return;
+    }
+    const live = held.live[sample.path];
     if (live === undefined) return;
 
     const at = Date.parse(event.envelope?.time ?? '');

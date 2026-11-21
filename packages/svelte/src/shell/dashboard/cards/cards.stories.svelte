@@ -2,7 +2,7 @@
   import { defineMeta } from '@storybook/addon-svelte-csf';
 
   import type { Device } from '../../../domain';
-  import { dashboardContextOver, fakeCore } from '../fixtures';
+  import { dashboardContextOver, fakeCore, quietTelemetry } from '../fixtures';
   import { fakeDevice } from '../../../test/fakes';
   import TileStory from '../tile-story.svelte';
   import CameraTile from './camera-tile.svelte';
@@ -55,19 +55,35 @@
   });
 
   const coreOne = printing('core', 'CORE One bench', 64, 42);
+  const xl = printing('xl', 'XL corner', 18, 260);
 
   /** A small workshop: two prints running, one idle, two that need a person. */
   const FLEET: readonly Device[] = [
     // A CORE One reports its chamber, so a card asked for it draws the box.
+    // Its two chamber fans have speeds, so a card asked for fans draws them.
     {
       ...coreOne,
       state: {
         ...coreOne.state,
         '/temperature/chamber': 38,
         '/temperature/chamber_target': 45,
+        '/tools/0/print_fan_rpm': 4200,
+        '/tools/0/heatbreak_fan_rpm': 5980,
+        '/chamber/fan_1_rpm': 3150,
+        '/chamber/fan_2_rpm': 3080,
       },
     },
-    printing('xl', 'XL corner', 18, 260),
+    // An XL with its enclosure on reports the filtration fan.
+    {
+      ...xl,
+      model: 'XL',
+      state: {
+        ...xl.state,
+        '/tools/0/print_fan_rpm': 3600,
+        '/tools/0/heatbreak_fan_rpm': 6020,
+        '/enclosure/fan_rpm': 1500,
+      },
+    },
     waiting('mk4', 'MK4S garage', 'IDLE'),
     waiting('mini', 'MINI desk', 'ATTENTION'),
     waiting('mk3', 'MK3S shelf', 'ERROR'),
@@ -95,6 +111,8 @@
   ]);
 
   const fleet = contextOf(FLEET);
+  // A page that already follows as many printers as it may.
+  const fleetFull = { ...fleet, telemetry: quietTelemetry({ maxDevices: 0 }) };
   const noPrinters = contextOf([]);
   const allIdle = contextOf(FLEET.filter((device) => device.id === 'mk4'));
 </script>
@@ -109,6 +127,24 @@
     tile={PrinterTile}
     type="printer"
     config={{ device: 'core' }}
+  />
+</Story>
+
+<Story name="Printer With Filtration Fan" asChild>
+  <TileStory
+    context={fleet}
+    tile={PrinterTile}
+    type="printer"
+    config={{ device: 'xl' }}
+  />
+</Story>
+
+<Story name="Printer Fans Not Live" asChild>
+  <TileStory
+    context={fleetFull}
+    tile={PrinterTile}
+    type="printer"
+    config={{ device: 'core', fields: ['state', 'fans'] }}
   />
 </Story>
 

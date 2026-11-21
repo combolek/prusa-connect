@@ -14,6 +14,7 @@ import { PRINTER_ORDERS } from '../printers';
 import type { CardDeclaration } from '../../../slots';
 import {
   ALIGNS,
+  FLEET_FIELDS,
   HEATERS,
   NOTE_SIZES,
   PICTURES,
@@ -131,7 +132,7 @@ export const CORE_CARDS: readonly CardDeclaration[] = [
         key: 'fields',
         kind: 'choices',
         label: 'dashboard.settings.fields',
-        options: options(PRINTER_FIELDS, FIELD),
+        options: options(FLEET_FIELDS, FIELD),
         default: ['state', 'job', 'progress', 'remaining'],
       },
     ],

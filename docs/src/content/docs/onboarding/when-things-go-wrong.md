@@ -213,7 +213,7 @@ next.
 
 | when it failed | what happens |
 |---|---|
-| the write never reached the printer | the frame is forgotten and the next connection gets it (`internal/connector/xbuddy/session.go:510`) |
+| the write never reached the printer | the frame is forgotten and the next connection gets it (`internal/connector/xbuddy/session.go:513`) |
 | it reached the printer and the link went before an answer | `ErrPrinterWentAway`, and it is **not** resent. The printer may have carried it out, and a second START_PRINT is a second print |
 | the session closed | `ErrSessionClosed` |
 | the queue is already full | `ErrQueueFull`. The host fails it rather than deepening a queue nobody is draining |
@@ -256,13 +256,13 @@ the total written once as the connection ends
 speaking something else refuses every frame, and one record each is an
 operator's disk spent saying the same sentence.
 
-`Refused()` (`internal/connector/xbuddy/session.go:1051`) is the counter, and it
+`Refused()` (`internal/connector/xbuddy/session.go:1054`) is the counter, and it
 is what separates a deliberate drop from a silent one. A printer that is
 connected, is counting up there and is reporting no telemetry is one whose
 frames are all being refused, and no other observation separates that from a
 printer with nothing to say.
 
-`Dropped()` (`internal/connector/xbuddy/session.go:1049`) is the other counter:
+`Dropped()` (`internal/connector/xbuddy/session.go:1052`) is the other counter:
 state patches discarded because the host was not reading them. A dialog is never
 among them, because each dialog path holds a slot the backlog cannot evict, so
 this number counts the paths a later frame repeats and nothing else. Both are

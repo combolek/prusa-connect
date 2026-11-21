@@ -10,7 +10,7 @@
 import type { CardSettings } from '../../../slots';
 import type { PrinterOrder } from '../printers';
 
-/** The facts a printer card can show. */
+/** The facts a card of one printer can show. */
 export const PRINTER_FIELDS = [
   'state',
   'job',
@@ -20,9 +20,20 @@ export const PRINTER_FIELDS = [
   'bed',
   'chamber',
   'material',
+  'fans',
   'issue',
 ] as const;
 export type PrinterField = (typeof PRINTER_FIELDS)[number];
+
+/**
+ * The facts a card of many printers can show: all of them but the fans. A
+ * fan's speed moves on almost every frame, so it is read live, and the live
+ * stream of a page follows only a few printers
+ * (`SHARED_TELEMETRY_MAX_DEVICES`). A card of many can hold the whole fleet.
+ */
+export const FLEET_FIELDS: readonly PrinterField[] = PRINTER_FIELDS.filter(
+  (field) => field !== 'fans',
+);
 
 /** What stands at the head of a printer card. */
 export const PICTURES = ['art', 'camera', 'none'] as const;

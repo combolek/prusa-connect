@@ -1,6 +1,6 @@
 import type { PrusaConnect, StreamEvent } from '@prusa/connect';
 import { flushSync } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { BED_PATH, NOZZLE_PATH } from '../domain';
 import {
@@ -146,6 +146,100 @@ describe('SharedTelemetry', () => {
     expect(counts).toEqual({ aNozzle: 2, aBed: 1, bNozzle: 1 });
 
     stop();
+  });
+
+  // A card of one printer shows the newest speed of each fan and charts none.
+  // A fan the printer removed reads null, so the card does not fall back to
+  // the older speed in the device record.
+  it('keeps the newest speed of each fan, and null for a fan that went', () => {
+    const { client } = recording();
+    const hub = new SharedTelemetry(client, { timers: fakeClock() });
+    hub.follow('a', { history: false });
+
+    hub.apply(sampled('a', '/tools/0/print_fan_rpm', 4000));
+    hub.apply(sampled('a', '/tools/0/print_fan_rpm', 4200));
+    hub.apply(sampled('a', '/enclosure/fan_rpm', 1500));
+    hub.apply(sampled('z', '/tools/0/print_fan_rpm', 100));
+
+    expect(hub.fanSpeed('a', '/tools/0/print_fan_rpm')).toBe(4200);
+    expect(hub.fanSpeed('a', '/enclosure/fan_rpm')).toBe(1500);
+    expect(hub.fanSpeed('a', '/chamber/fan_1_rpm')).toBeUndefined();
+    expect(hub.fanSpeed('z', '/tools/0/print_fan_rpm')).toBeUndefined();
+    expect(hub.points('a', '/tools/0/print_fan_rpm')).toEqual([]);
+
+    hub.apply(sampled('a', '/enclosure/fan_rpm', null));
+    expect(hub.fanSpeed('a', '/enclosure/fan_rpm')).toBeNull();
+    // A removed node on a path that is not a fan is no speed either.
+    hub.apply(sampled('a', NOZZLE_PATH, null));
+    expect(hub.fanSpeed('a', NOZZLE_PATH)).toBeUndefined();
+  });
+
+  // The first speed of a fan adds a key, which every reader of a fan not seen
+  // yet hears once. After that a frame redraws only the reader of its own fan.
+  it('redraws only what reads the fan a frame belongs to', () => {
+    const { client } = recording();
+    const hub = new SharedTelemetry(client, { timers: fakeClock() });
+    hub.follow('a', { history: false });
+    hub.apply(sampled('a', '/tools/0/print_fan_rpm', 4000));
+    hub.apply(sampled('a', '/tools/0/heatbreak_fan_rpm', 6000));
+    const counts = { print: 0, hotend: 0 };
+
+    const stop = $effect.root(() => {
+      $effect(() => {
+        hub.fanSpeed('a', '/tools/0/print_fan_rpm');
+        counts.print += 1;
+      });
+      $effect(() => {
+        hub.fanSpeed('a', '/tools/0/heatbreak_fan_rpm');
+        counts.hotend += 1;
+      });
+    });
+    flushSync();
+
+    hub.apply(sampled('a', '/tools/0/print_fan_rpm', 4200));
+    hub.apply(sampled('a', NOZZLE_PATH, 215));
+    flushSync();
+    expect(counts).toEqual({ print: 2, hotend: 1 });
+
+    stop();
+  });
+
+  // Only a chart needs the stored hour. A card of fans that follows first
+  // reads none, and a chart that follows the same printer later reads it once.
+  it('reads the stored readings only for a chart, and once', async () => {
+    const { client } = recording();
+    let reads = 0;
+    const counting = {
+      ...client,
+      listDeviceHistorySamples: () => {
+        reads += 1;
+
+        return Promise.resolve({
+          items: [],
+          next_cursor: '',
+          truncated: false,
+        });
+      },
+    } as unknown as SharedTelemetryClient;
+    const hub = new SharedTelemetry(counting, { timers: fakeClock() });
+
+    hub.follow('a', { history: false });
+    expect(hub.loading('a')).toBe(false);
+    await settled();
+    expect(reads).toBe(0);
+
+    hub.follow('a');
+    expect(hub.loading('a')).toBe(true);
+    await vi.waitFor(() => {
+      expect(hub.loading('a')).toBe(false);
+    });
+    const read = reads;
+    expect(read).toBeGreaterThan(0);
+
+    hub.follow('a');
+    expect(hub.loading('a')).toBe(false);
+    await settled();
+    expect(reads).toBe(read);
   });
 
   it('keeps an hour of live points of one path, and drops the oldest', () => {

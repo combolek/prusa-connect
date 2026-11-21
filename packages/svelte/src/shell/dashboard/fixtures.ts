@@ -13,6 +13,7 @@ import {
   type DashboardsStoreClient,
   SharedTelemetry,
   type SharedTelemetryClient,
+  type SharedTelemetryOptions,
 } from '../../data';
 import { SlotRegistry } from '../../slots';
 import { CardCatalogue, type CardLoader } from './card-catalogue';
@@ -201,6 +202,14 @@ const QUIET_TELEMETRY = {
   }),
   readDeviceHistory: () => Promise.resolve({ items: [] }),
 } as unknown as SharedTelemetryClient;
+
+/**
+ * A page's live stream that carries no frame. With a limit of 0 it follows no
+ * printer at all, which is a page that is already full.
+ */
+export const quietTelemetry = (
+  options?: SharedTelemetryOptions,
+): SharedTelemetry => new SharedTelemetry(QUIET_TELEMETRY, options);
 
 /** A clock stopped at one instant, so a card's time never moves under a test. */
 const STOPPED: Ticker = {

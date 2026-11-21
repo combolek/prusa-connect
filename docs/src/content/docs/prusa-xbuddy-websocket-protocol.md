@@ -483,6 +483,7 @@ state tree:
 | `chamber.fan_1_rpm`, `chamber.fan_2_rpm` | `/chamber/fan_1_rpm`, `/chamber/fan_2_rpm` | |
 | `chamber.led_intensity` | `/chamber/led_intensity` | percent |
 | `enclosure.temp` | `/temperature/chamber` | XL with its enclosure on; whole degrees |
+| `enclosure.fan_rpm` | `/enclosure/fan_rpm` | XL with its enclosure on; the filtration fan |
 
 The chamber has fans and no heater. A target is the temperature the fans hold
 the air under, and only while they run on their own. Firmware 7.0.0 and later
@@ -522,7 +523,9 @@ or light with the next full frame, after up to five minutes. The driver writes
 only what the printer reports.
 
 An XL sends the enclosure block only while the enclosure is on. A full frame,
-one that carries `temp_bed`, with neither block removes the chamber reading.
+one that carries `temp_bed`, with neither block removes the chamber reading
+and the filtration fan speed. A CORE One sends no speed for its filtration
+fan, so it has no `/enclosure/fan_rpm`.
 
 Example chamber object:
 

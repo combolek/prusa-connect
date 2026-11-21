@@ -1,6 +1,7 @@
 // The catalogue key behind every word a settings form offers, as static maps
 // (frontend-i18n.md rule 2). A key built from a value at run time could name
 // a line no catalogue holds, and the gate would not see it.
+import type { Fan } from '../../../domain';
 import type { PrinterOrder } from '../printers';
 import type {
   Align,
@@ -22,6 +23,7 @@ export const FIELD: Readonly<Record<PrinterField, string>> = {
   bed: 'dashboard.field.bed',
   chamber: 'dashboard.field.chamber',
   material: 'dashboard.field.material',
+  fans: 'dashboard.field.fans',
   issue: 'dashboard.field.issue',
 };
 
@@ -75,4 +77,22 @@ export const TONE: Readonly<Record<Tone, string>> = {
 export const ALIGN: Readonly<Record<Align, string>> = {
   start: 'dashboard.align.start',
   center: 'dashboard.align.center',
+};
+
+/** The short word on each fan's box. */
+export const FAN_LABEL: Readonly<Record<Fan, string>> = {
+  print: 'dashboard.printer.fan.print',
+  hotend: 'dashboard.printer.fan.hotend',
+  chamber1: 'dashboard.printer.fan.chamber1',
+  chamber2: 'dashboard.printer.fan.chamber2',
+  filtration: 'dashboard.printer.fan.filtration',
+};
+
+/** Each fan's whole name, for a screen reader and a pointer that rests on it. */
+export const FAN_NAME: Readonly<Record<Fan, string>> = {
+  print: 'dashboard.printer.fanName.print',
+  hotend: 'dashboard.printer.fanName.hotend',
+  chamber1: 'dashboard.printer.fanName.chamber1',
+  chamber2: 'dashboard.printer.fanName.chamber2',
+  filtration: 'dashboard.printer.fanName.filtration',
 };

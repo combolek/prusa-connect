@@ -77,3 +77,23 @@ export const sampleOf = (event: StreamEvent): TelemetrySample | undefined => {
 
   return { deviceId, path, value };
 };
+
+/**
+ * The node a frame removes, which the core sends as a value of `null`. That is
+ * not a reading of zero: the printer stopped reporting the path, such as the
+ * filtration fan of an XL whose enclosure was switched off.
+ */
+export const removalOf = (
+  event: StreamEvent,
+): { readonly deviceId: string; readonly path: string } | undefined => {
+  const deviceId = deviceIdOf(event);
+  if (deviceId === undefined) return undefined;
+
+  const payload = event.payload;
+  if (typeof payload !== 'object' || payload === null) return undefined;
+
+  const named = payload as { path?: unknown; value?: unknown };
+  if (typeof named.path !== 'string' || named.path === '') return undefined;
+
+  return named.value === null ? { deviceId, path: named.path } : undefined;
+};

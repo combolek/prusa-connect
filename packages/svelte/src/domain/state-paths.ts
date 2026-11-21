@@ -33,6 +33,19 @@ export const CHAMBER_TARGET_PATH = '/temperature/chamber_target';
  */
 export const CHAMBER_FAN_PATH = '/chamber/fan_pwm_target';
 export const CHAMBER_LIGHT_PATH = '/chamber/led_intensity';
+/**
+ * The speeds of the chamber's two cooling fans, in revolutions per minute.
+ * Only a printer with a chamber writes them.
+ */
+export const CHAMBER_FAN_1_RPM_PATH = '/chamber/fan_1_rpm';
+export const CHAMBER_FAN_2_RPM_PATH = '/chamber/fan_2_rpm';
+/**
+ * The speed of the filtration fan of an XL enclosure, in revolutions per
+ * minute. The driver writes it only while the enclosure is on, and removes it
+ * when the enclosure is switched off. A CORE One sends no speed for its
+ * filtration fan, so it never has this path.
+ */
+export const FILTRATION_FAN_RPM_PATH = '/enclosure/fan_rpm';
 
 export const AXIS_X_PATH = '/axis/x';
 export const AXIS_Y_PATH = '/axis/y';
@@ -215,6 +228,58 @@ export const nozzlePath = (head: number): string =>
 /** The temperature one head is heating to, 0 while its heater is off. */
 export const nozzleTargetPath = (head: number): string =>
   toolPath(String(head), 'nozzle_target_temp');
+
+/** The speed of one head's print fan, in revolutions per minute. */
+export const printFanPath = (head: number): string =>
+  toolPath(String(head), 'print_fan_rpm');
+
+/**
+ * The speed of one head's heatbreak fan, in revolutions per minute. The
+ * printer's own screen calls it the hotend fan.
+ */
+export const heatbreakFanPath = (head: number): string =>
+  toolPath(String(head), 'heatbreak_fan_rpm');
+
+/** Every fan of a printer that reports a speed. */
+export type Fan = 'print' | 'hotend' | 'chamber1' | 'chamber2' | 'filtration';
+
+/** One fan and its speed in revolutions per minute, undefined when not sent. */
+export interface FanReading {
+  readonly fan: Fan;
+  readonly rpm: number | undefined;
+}
+
+const FAN_PATH =
+  /^(?:\/tools\/(?:0|[1-9]\d*)\/(?:print|heatbreak)_fan_rpm|\/chamber\/fan_[12]_rpm|\/enclosure\/fan_rpm)$/;
+
+/** True for a path that holds the speed of a fan. */
+export const isFanPath = (path: string): boolean => FAN_PATH.test(path);
+
+/**
+ * The fans of a printer, in the order a card draws them. The two fans of a
+ * head are those of `head`, and they are always listed, because every head
+ * has them. A speed that was not sent is undefined. The chamber fans and the
+ * filtration fan are listed only when the printer reports them, so a printer
+ * with no chamber and no enclosure shows no box for them.
+ */
+export const fansOf = (
+  rpmAt: (path: string) => number | undefined,
+  head: number,
+): FanReading[] => {
+  const fitted = (fan: Fan, path: string): FanReading[] => {
+    const rpm = rpmAt(path);
+
+    return rpm === undefined ? [] : [{ fan, rpm }];
+  };
+
+  return [
+    { fan: 'print', rpm: rpmAt(printFanPath(head)) },
+    { fan: 'hotend', rpm: rpmAt(heatbreakFanPath(head)) },
+    ...fitted('chamber1', CHAMBER_FAN_1_RPM_PATH),
+    ...fitted('chamber2', CHAMBER_FAN_2_RPM_PATH),
+    ...fitted('filtration', FILTRATION_FAN_RPM_PATH),
+  ];
+};
 
 /** The active member of a tool, such as `/tools/0.2/active`. */
 const ACTIVE_PATH = /^\/tools\/((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*))*)\/active$/;

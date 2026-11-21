@@ -14,6 +14,13 @@ const (
 	chamberTargetPath = "/temperature/chamber_target"
 )
 
+// filtrationFanPath is the speed of the filtration fan of an XL enclosure, in
+// revolutions per minute. The firmware reads it from the enclosure fan
+// (src/connect/marlin_printer.cpp) and sends it as the enclosure block's
+// fan_rpm. A CORE One sends no speed for its filtration fan, so only an XL
+// writes this node.
+const filtrationFanPath = "/enclosure/fan_rpm"
+
 // chamberPaths is where the rest of a chamber block lands. Each key keeps the
 // firmware's name, which is also the argument its setter takes. A fan target
 // of -1 means the fans run on their own, and the light is a percentage.
@@ -33,7 +40,7 @@ var chamberPaths = map[string]string{
 // One and a CORE One L send a chamber block in every full frame, with the
 // reading and the target. An XL sends an enclosure block while an enclosure is
 // fitted and switched on. It has a reading and no target, because the XL does
-// not heat its enclosure.
+// not heat its enclosure, and the speed of its filtration fan.
 //
 // The firmware writes 0 for a reading it does not have
 // (src/connect/marlin_printer.cpp). Air inside a printer at 0 C is no reading,
@@ -42,7 +49,7 @@ var chamberPaths = map[string]string{
 //
 // Reduced frames carry neither block, so the reading the last full frame wrote
 // stands. A full frame, the one that carries temp_bed, with neither block
-// means the enclosure was switched off, and the reading goes.
+// means the enclosure was switched off, and the reading and the fan speed go.
 func (s *Session) reportChamber(fields map[string]json.RawMessage) {
 	if raw, present := fields["chamber"]; present {
 		block := chamberBlock(raw)
@@ -72,15 +79,33 @@ func (s *Session) reportChamber(fields map[string]json.RawMessage) {
 	}
 
 	if raw, present := fields["enclosure"]; present {
-		if temp, said := chamberBlock(raw)["temp"]; said {
+		block := chamberBlock(raw)
+
+		if temp, said := block["temp"]; said {
 			s.reportChamberReading(readingOrNull(temp))
+		}
+
+		// A fan that stands still reports 0, and 0 is a speed, not a missing
+		// reading.
+		if rpm, said := block["fan_rpm"]; said {
+			s.filtrationFanReported = true
+			s.report(connectorapi.StatePatch{Path: filtrationFanPath, Value: rpm})
 		}
 
 		return
 	}
 
-	if _, full := fields["temp_bed"]; full && s.chamberReported {
+	if _, full := fields["temp_bed"]; !full {
+		return
+	}
+
+	if s.chamberReported {
 		s.reportChamberReading(nullValue)
+	}
+
+	if s.filtrationFanReported {
+		s.filtrationFanReported = false
+		s.report(connectorapi.StatePatch{Path: filtrationFanPath, Value: nullValue})
 	}
 }
 
