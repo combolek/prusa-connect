@@ -516,8 +516,12 @@ func TestAFragmentIsWhereATrailerFindsItsEntry(t *testing.T) {
 		t.Helper()
 
 		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=fixture",
-			"GIT_AUTHOR_EMAIL=fixture@example.com", "GIT_COMMITTER_NAME=fixture",
+		cmd.Env = append(os.Environ(),
+			"GIT_CONFIG_NOSYSTEM=1",
+			"GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_AUTHOR_NAME=fixture",
+			"GIT_AUTHOR_EMAIL=fixture@example.com",
+			"GIT_COMMITTER_NAME=fixture",
 			"GIT_COMMITTER_EMAIL=fixture@example.com")
 
 		out, err := cmd.CombinedOutput()
