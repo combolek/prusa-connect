@@ -50,7 +50,7 @@ The imports go one way, and `go test ./internal/arch/` refuses a change that bre
 
 The full table is in [docs/map.md](docs/map.md).
 
-Error codes, event types, resource kinds, the wire protocol, the OpenAPI document and other closed sets are generated. Each has a `make generate-...` target and a matching `make ...-check` gate that compares the output with the code. The names do not always match: `generate-wire-protocol` pairs with `wire-check`. After you change one of these sets, run its generator and commit the output.
+Error codes, event types, resource kinds, the wire protocol, the OpenAPI document and other closed sets are generated. Each has a `make` `generate-...` target and a matching `make ...-check` gate that compares the output with the code. The names do not always match: `generate-wire-protocol` pairs with `wire-check`. After you change one of these sets, run its generator and commit the output.
 
 ## Commits
 
