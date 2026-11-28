@@ -485,6 +485,22 @@ const HeatbreakFanRPM = "heatbreak_fan_rpm"
 
 The members of one tool. The path of a member is ToolPath of the tool's id and the member.
 
+### `PrintFanPWM` {#connectorapi-printfanpwm}
+
+```go
+const PrintFanPWM = "print_fan_pwm"
+```
+
+PrintFanPWM and HeatbreakFanPWM are how hard the printer drives the same two fans, in percent from 0 to 100, as numbers. This is the PWM the fan runs at now, whether it was set manually, by the printer's own control or by a safety override.
+
+### `HeatbreakFanPWM` {#connectorapi-heatbreakfanpwm}
+
+```go
+const HeatbreakFanPWM = "heatbreak_fan_pwm"
+```
+
+No comment. The declaration carries none, and lint refuses that in the sdk.
+
 ### `ConsumedWeight` {#connectorapi-consumedweight}
 
 ```go
@@ -3397,6 +3413,9 @@ type Tool struct {
     // The readings of a head, nil when not reported. A NozzleTargetTemp of 0
     // is a heater that is off. See HeaterOff.
     NozzleTemp, NozzleTargetTemp, PrintFanRPM, HeatbreakFanRPM, ConsumedWeight *float64
+    // PrintFanPWM and HeatbreakFanPWM are the PWM of the head's fans in
+    // percent, nil when not reported.
+    PrintFanPWM, HeatbreakFanPWM *float64
     // The odometers of the tool, nil when not reported. OdometerID is a whole
     // number that changes at each reset.
     OdometerID                *int64

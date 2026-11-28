@@ -220,7 +220,7 @@ meaning on the wire that nothing produces.
      |
      v
  [1] registerSendCommand
-                               internal/transport/http/httpapi/devices.go:929
+                               internal/transport/http/httpapi/devices.go:1114
      |    the handler holds no policy. It hands the resolved principal, the
      |    id and the command to the fleet
      v

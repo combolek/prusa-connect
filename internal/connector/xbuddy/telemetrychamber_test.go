@@ -5,17 +5,19 @@ import "testing"
 // A CORE One's chamber block lands at the chamber's two paths. The frame is
 // the firmware's own shape (Prusa-Firmware-Buddy, src/connect/render.cpp): the
 // reading with one decimal, the target whole, and the fans and the light
-// beside them.
+// beside them. fan_pwm is the PWM the cooling fans run at now, which firmware
+// built from Prusa-Firmware-Buddy 07f20db2 and later sends.
 func TestAChamberBlockLandsAtTheChamberPaths(t *testing.T) {
 	t.Parallel()
 
 	printer := standHostile(t)
 
 	printer.text(t, `{"state":"PRINTING","temp_bed":100.0,"chamber":{"temp":38.4,"target_temp":45,`+
-		`"fan_1_rpm":3200,"fan_2_rpm":3100,"fan_pwm_target":-1,"led_intensity":100}}`)
+		`"fan_1_rpm":3200,"fan_2_rpm":3100,"fan_pwm_target":-1,"fan_pwm":35,"led_intensity":100}}`)
 	printer.awaitDialogTree(t, map[string]string{
 		chamberTempPath: "38.4", chamberTargetPath: "45",
-		"/chamber/fan_pwm_target": "-1", "/chamber/fan_1_rpm": "3200", "/chamber/fan_2_rpm": "3100",
+		"/chamber/fan_pwm_target": "-1", "/chamber/fan_pwm": "35",
+		"/chamber/fan_1_rpm": "3200", "/chamber/fan_2_rpm": "3100",
 		"/chamber/led_intensity": "100",
 	})
 

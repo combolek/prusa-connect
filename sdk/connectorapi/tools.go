@@ -122,6 +122,12 @@ const (
 	// and heatbreak fan, in revolutions per minute, as numbers.
 	PrintFanRPM     = "print_fan_rpm"
 	HeatbreakFanRPM = "heatbreak_fan_rpm"
+	// PrintFanPWM and HeatbreakFanPWM are how hard the printer drives the
+	// same two fans, in percent from 0 to 100, as numbers. This is the PWM
+	// the fan runs at now, whether it was set manually, by the printer's own
+	// control or by a safety override.
+	PrintFanPWM     = "print_fan_pwm"     //nolint:gosec // G101 takes the "pw" of "pwm" for a password.
+	HeatbreakFanPWM = "heatbreak_fan_pwm" //nolint:gosec // G101 takes the "pw" of "pwm" for a password.
 	// ConsumedWeight is how much of the material loaded in the tool is used,
 	// in grams, as a number: the OpenPrintTag consumed_weight.
 	ConsumedWeight = "consumed_weight"
@@ -180,8 +186,8 @@ func ToolMembers() []string {
 		FeederMMUProgressCode, FeederMMUCommandInProgress,
 		MaterialAbbreviation, MaterialInstanceUUID, MaterialPackageUUID, MaterialUUID,
 		MaterialType, MaterialColor, MaterialFullWeight,
-		NozzleTemp, NozzleTargetTemp, PrintFanRPM, HeatbreakFanRPM, ConsumedWeight,
-		OdometerID, OdometerE, OdometerWeight,
+		NozzleTemp, NozzleTargetTemp, PrintFanRPM, HeatbreakFanRPM, PrintFanPWM, HeatbreakFanPWM,
+		ConsumedWeight, OdometerID, OdometerE, OdometerWeight,
 	}
 
 	for _, name := range profileTemperatures {

@@ -56,6 +56,8 @@ func deviceTool(tree connectorapi.ToolTree, tool *connectorapi.Tool) *httpapi.De
 		NozzleTemp:      tool.NozzleTemp,
 		PrintFanRPM:     tool.PrintFanRPM,
 		HeatbreakFanRPM: tool.HeatbreakFanRPM,
+		PrintFanPWM:     tool.PrintFanPWM,
+		HeatbreakFanPWM: tool.HeatbreakFanPWM,
 		ConsumedWeight:  tool.ConsumedWeight,
 		OdometerID:      tool.OdometerID,
 		OdometerE:       tool.OdometerE,

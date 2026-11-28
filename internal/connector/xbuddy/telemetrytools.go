@@ -61,7 +61,8 @@ var numberedSlotMembers = map[string]string{
 //nolint:gochecknoglobals // a fixed list, read-only after init.
 var treeTelemetryMembers = []string{
 	connectorapi.NozzleTemp, connectorapi.NozzleTargetTemp,
-	connectorapi.PrintFanRPM, connectorapi.HeatbreakFanRPM, connectorapi.ConsumedWeight,
+	connectorapi.PrintFanRPM, connectorapi.HeatbreakFanRPM,
+	connectorapi.PrintFanPWM, connectorapi.HeatbreakFanPWM, connectorapi.ConsumedWeight,
 	connectorapi.OdometerID, connectorapi.OdometerE, connectorapi.OdometerWeight,
 }
 

@@ -456,6 +456,37 @@ func TestTheFeederAndTheOdometers(t *testing.T) {
 	}
 }
 
+// A head reports the speed and the PWM of both its fans, and each lands under
+// its own name.
+func TestTheFansOfAHead(t *testing.T) {
+	t.Parallel()
+
+	tree := connectorapi.ReadTools(state(
+		at("0", connectorapi.PrintFanRPM), `2100`,
+		at("0", connectorapi.PrintFanPWM), `15`,
+		at("0", connectorapi.HeatbreakFanRPM), `7000`,
+		at("0", connectorapi.HeatbreakFanPWM), `100`,
+	))
+
+	head := tree.Tool("0")
+	if *head.PrintFanRPM != 2100 || *head.PrintFanPWM != 15 || *head.HeatbreakFanRPM != 7000 ||
+		*head.HeatbreakFanPWM != 100 {
+		t.Errorf("head %+v", head)
+	}
+
+	image := imageOf(t, tree)["0"]
+	want := map[string]float64{
+		connectorapi.PrintFanRPM: 2100, connectorapi.PrintFanPWM: 15,
+		connectorapi.HeatbreakFanRPM: 7000, connectorapi.HeatbreakFanPWM: 100,
+	}
+
+	for member, value := range want {
+		if image[member] != value {
+			t.Errorf("image %s is %v, want %v", member, image[member], value)
+		}
+	}
+}
+
 func reportedInstance() map[string]json.RawMessage {
 	return state(
 		at("0", connectorapi.MaterialInstanceUUID), `"i-1"`,

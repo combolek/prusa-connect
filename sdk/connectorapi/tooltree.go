@@ -55,6 +55,9 @@ type Tool struct {
 	// The readings of a head, nil when not reported. A NozzleTargetTemp of 0
 	// is a heater that is off. See HeaterOff.
 	NozzleTemp, NozzleTargetTemp, PrintFanRPM, HeatbreakFanRPM, ConsumedWeight *float64
+	// PrintFanPWM and HeatbreakFanPWM are the PWM of the head's fans in
+	// percent, nil when not reported.
+	PrintFanPWM, HeatbreakFanPWM *float64
 	// The odometers of the tool, nil when not reported. OdometerID is a whole
 	// number that changes at each reset.
 	OdometerID                *int64
@@ -297,6 +300,10 @@ func (t *Tool) reading(member string) **float64 {
 		return &t.PrintFanRPM
 	case HeatbreakFanRPM:
 		return &t.HeatbreakFanRPM
+	case PrintFanPWM:
+		return &t.PrintFanPWM
+	case HeatbreakFanPWM:
+		return &t.HeatbreakFanPWM
 	case ConsumedWeight:
 		return &t.ConsumedWeight
 	case OdometerE:
@@ -551,6 +558,7 @@ func (tree ToolTree) image(tool *Tool) map[string]any {
 	for name, value := range map[string]*float64{
 		NozzleTemp: tool.NozzleTemp, NozzleTargetTemp: tool.NozzleTargetTemp,
 		PrintFanRPM: tool.PrintFanRPM, HeatbreakFanRPM: tool.HeatbreakFanRPM,
+		PrintFanPWM: tool.PrintFanPWM, HeatbreakFanPWM: tool.HeatbreakFanPWM,
 		ConsumedWeight: tool.ConsumedWeight,
 	} {
 		if value != nil {

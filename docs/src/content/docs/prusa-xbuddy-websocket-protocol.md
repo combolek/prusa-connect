@@ -480,9 +480,11 @@ state tree:
 | `chamber.temp` | `/temperature/chamber` | one decimal; 0 is no reading and removes the node |
 | `chamber.target_temp` | `/temperature/chamber_target` | whole degrees; 0 is no target |
 | `chamber.fan_pwm_target` | `/chamber/fan_pwm_target` | percent; -1 while the fans run on their own |
+| `chamber.fan_pwm` | `/chamber/fan_pwm` | percent; the PWM both cooling fans run at now |
 | `chamber.fan_1_rpm`, `chamber.fan_2_rpm` | `/chamber/fan_1_rpm`, `/chamber/fan_2_rpm` | |
 | `chamber.filtration_fan_rpm` | `/chamber/filtration_fan_rpm` | only with the official filter |
 | `chamber.filtration_fan_pwm_target` | `/chamber/filtration_fan_pwm_target` | percent; -1 while the fan runs on its own; only with the official filter |
+| `chamber.filtration_fan_pwm` | `/chamber/filtration_fan_pwm` | percent; the PWM the fan runs at now; only with the official filter |
 | `chamber.led_intensity` | `/chamber/led_intensity` | percent |
 | `enclosure.temp` | `/temperature/chamber` | XL with its enclosure on; whole degrees |
 | `enclosure.fan_rpm` | `/enclosure/fan_rpm` | XL with its enclosure on; the filtration fan |
@@ -538,6 +540,18 @@ The host sets the filtration fan's target with
 but the driver refuses it with `CapabilityNotSupported` until the printer has
 reported the fan on this session. Firmware that does not know the key skips it
 without an error and still answers that the command finished.
+
+A fan target says only whether the fans run on their own, or which manual
+value was set. Firmware built from Prusa-Firmware-Buddy 07f20db2 and later
+also sends the PWM each fan runs at now, in percent. It counts whatever set
+the fan: a manual value, the printer's own control or a safety override. The
+chamber block carries it as `fan_pwm` and `filtration_fan_pwm`. Each head of
+the tree-shaped `tools` object carries `print_fan_pwm` and
+`heatbreak_fan_pwm`. The driver writes these at `/tools/<id>/print_fan_pwm`
+and `/tools/<id>/heatbreak_fan_pwm`. Released firmware sends none of them, so
+a reader treats a missing PWM as not known. The firmware sends a new full
+frame only when a PWM moves into another step of 10 percent. So a fan that
+changes slowly can be reported up to 10 percent behind.
 
 An XL sends the enclosure block only while the enclosure is on. A full frame,
 one that carries `temp_bed`, with neither block removes the chamber reading

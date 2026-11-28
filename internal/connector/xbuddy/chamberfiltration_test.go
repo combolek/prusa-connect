@@ -19,13 +19,13 @@ import (
 // answers a change by asking the printer for its state, which would put a
 // frame of its own on the wire the setter cases read.
 const chamberWithFilter = `{"temp_bed":100.0,"chamber":{"temp":67.3,"target_temp":67,` +
-	`"fan_1_rpm":0,"fan_2_rpm":0,"fan_pwm_target":-1,` +
-	`"filtration_fan_rpm":2350,"filtration_fan_pwm_target":-1,"led_intensity":100}}`
+	`"fan_1_rpm":0,"fan_2_rpm":0,"fan_pwm_target":-1,"fan_pwm":0,` +
+	`"filtration_fan_rpm":2350,"filtration_fan_pwm_target":-1,"filtration_fan_pwm":40,"led_intensity":100}}`
 
 // chamberWithoutFilter is the same printer after the filter was taken off as
 // the backend: the block no longer carries the fan.
 const chamberWithoutFilter = `{"temp_bed":100.0,"chamber":{"temp":66.0,"target_temp":67,` +
-	`"fan_1_rpm":3100,"fan_2_rpm":3050,"fan_pwm_target":-1,"led_intensity":100}}`
+	`"fan_1_rpm":3100,"fan_2_rpm":3050,"fan_pwm_target":-1,"fan_pwm":55,"led_intensity":100}}`
 
 // The firmware sends the official filter's fan in the chamber block, and it
 // lands beside the cooling fans.
@@ -36,7 +36,7 @@ func TestAChamberBlockReportsTheFiltrationFan(t *testing.T) {
 
 	printer.text(t, chamberWithFilter)
 	printer.awaitDialogTree(t, map[string]string{
-		chamberFiltrationFanPath: "2350", chamberFiltrationTargetPath: "-1",
+		chamberFiltrationFanPath: "2350", chamberFiltrationTargetPath: "-1", chamberFiltrationPWMPath: "40",
 		"/chamber/fan_1_rpm": "0",
 	})
 }
@@ -62,8 +62,8 @@ func TestAChamberBlockWithoutTheFanTakesItAway(t *testing.T) {
 
 	printer.text(t, chamberWithoutFilter)
 	printer.awaitDialogTree(t, map[string]string{
-		chamberFiltrationFanPath: "null", chamberFiltrationTargetPath: "null",
-		"/chamber/fan_1_rpm": "3100",
+		chamberFiltrationFanPath: "null", chamberFiltrationTargetPath: "null", chamberFiltrationPWMPath: "null",
+		"/chamber/fan_1_rpm": "3100", "/chamber/fan_pwm": "55",
 	})
 }
 
@@ -78,7 +78,7 @@ func TestAChamberBlockOfReleasedFirmwareWritesNoFiltrationFan(t *testing.T) {
 	printer.text(t, chamberWithoutFilter)
 	printer.awaitDialogTree(t, map[string]string{"/chamber/fan_1_rpm": "3100"})
 
-	for _, path := range []string{chamberFiltrationFanPath, chamberFiltrationTargetPath} {
+	for _, path := range []string{chamberFiltrationFanPath, chamberFiltrationTargetPath, chamberFiltrationPWMPath} {
 		if got := printer.dialogPatchCount(path); got != 0 {
 			t.Errorf("%d patches arrived at %s from firmware that reports no filtration fan", got, path)
 		}

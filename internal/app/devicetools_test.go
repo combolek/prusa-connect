@@ -264,6 +264,27 @@ func TestToolsOfMarksEachActiveToolAndAnOffHeater(t *testing.T) {
 	require.NotContains(t, tools["1.1"], "nozzle_target_temp", "a target the printer did not report is left out")
 }
 
+// TestToolsOfCarriesTheFans holds the speed and the PWM of both fans of a
+// head on the device record, and leaves out a PWM the printer did not report.
+func TestToolsOfCarriesTheFans(t *testing.T) {
+	t.Parallel()
+
+	got, _ := toolFactsOf("XL", map[string]json.RawMessage{
+		"/tools/0/print_fan_rpm":     json.RawMessage(`2100`),
+		"/tools/0/print_fan_pwm":     json.RawMessage(`15`),
+		"/tools/0/heatbreak_fan_rpm": json.RawMessage(`7000`),
+		"/tools/1/print_fan_rpm":     json.RawMessage(`0`),
+	})
+	require.NotNil(t, got)
+
+	head := got.Tools["0"]
+	require.InDelta(t, 2100, *head.PrintFanRPM, 1e-9)
+	require.InDelta(t, 15, *head.PrintFanPWM, 1e-9)
+	require.InDelta(t, 7000, *head.HeatbreakFanRPM, 1e-9)
+	require.Nil(t, head.HeatbreakFanPWM, "a PWM the printer did not report is left out")
+	require.Nil(t, got.Tools["1"].PrintFanPWM)
+}
+
 // TestToolsOfCarriesTheFeederAndTheOdometers holds the feeder's names, what
 // its unit is doing and each tool's odometers on the device record, and a
 // feeder whose slot count the printer did not report left out.

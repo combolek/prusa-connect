@@ -378,6 +378,7 @@ func (f *Follower) samples(telemetry []json.RawMessage) (map[string]bool, map[st
 var unread = map[string]bool{
 	connectorapi.NozzleTemp: true, connectorapi.NozzleTargetTemp: true,
 	connectorapi.PrintFanRPM: true, connectorapi.HeatbreakFanRPM: true,
+	connectorapi.PrintFanPWM: true, connectorapi.HeatbreakFanPWM: true,
 }
 
 // sampleOf reads one telemetry envelope: its printer, the path and the value.

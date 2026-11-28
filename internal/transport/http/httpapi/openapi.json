@@ -4070,6 +4070,11 @@
             ],
             "description": "The feeder on the tool, such as a multi-material unit. Null is a tool known to have no feeder, and an absent member is a printer that did not say."
           },
+          "heatbreak_fan_pwm": {
+            "description": "How hard a head's heatbreak fan is driven now, as a PWM percentage from 0 to 100. Absent when the printer does not report it.",
+            "format": "double",
+            "type": "number"
+          },
           "heatbreak_fan_rpm": {
             "description": "The speed of a head's heatbreak fan, in revolutions per minute.",
             "format": "double",
@@ -4115,6 +4120,11 @@
           },
           "odometer_weight": {
             "description": "The weight of that filament, in grams. Absent when the printer cannot turn length into weight.",
+            "format": "double",
+            "type": "number"
+          },
+          "print_fan_pwm": {
+            "description": "How hard a head's print fan is driven now, as a PWM percentage from 0 to 100. It counts whatever set the fan: a manual value, the printer's own control or a safety override. Absent when the printer does not report it.",
             "format": "double",
             "type": "number"
           },

@@ -733,6 +733,7 @@ func TestAHeaterOrFanSampleChangesNothingApplyReads(t *testing.T) {
 	for _, member := range []string{
 		connectorapi.NozzleTemp, connectorapi.NozzleTargetTemp,
 		connectorapi.PrintFanRPM, connectorapi.HeatbreakFanRPM,
+		connectorapi.PrintFanPWM, connectorapi.HeatbreakFanPWM,
 	} {
 		changed, _ := f.samples([]json.RawMessage{sample(connectorapi.ToolPath("0", member), 215)})
 		if len(changed) != 0 {

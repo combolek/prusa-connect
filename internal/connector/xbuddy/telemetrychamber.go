@@ -21,24 +21,34 @@ const (
 const enclosureFanPath = "/enclosure/fan_rpm"
 
 // The filtration fan of a CORE One with the official filter: its speed in
-// revolutions per minute, and its target in the encoding of fan_pwm_target,
-// -1 while it runs on its own and a percentage while it is set by hand.
+// revolutions per minute, its target in the encoding of fan_pwm_target, -1
+// while it runs on its own and a percentage while it is set by hand, and the
+// PWM it runs at now in percent.
 //
 // The firmware sends the two in the chamber block only while the official
 // filter is the filtration backend. The filtration fan then cools the chamber
 // in place of the two cooling fans, which run only when set by hand
 // (src/feature/xbuddy_extension/xbuddy_extension.cpp). Released firmware up to
-// 8.0.2 sends neither.
+// 8.0.2 sends none of them, and only firmware built from
+// Prusa-Firmware-Buddy 07f20db2 and later sends the PWM.
 const (
 	chamberFiltrationFanPath    = "/chamber/filtration_fan_rpm"
 	chamberFiltrationTargetPath = "/chamber/filtration_fan_pwm_target"
+	chamberFiltrationPWMPath    = "/chamber/filtration_fan_pwm" //nolint:gosec // G101 takes the "pw" of "pwm" for a password.
 )
+
+// chamberFiltrationKeys is the filtration fan keys of a chamber block, in the
+// order they are written.
+//
+//nolint:gochecknoglobals // a read-only list.
+var chamberFiltrationKeys = []string{"filtration_fan_pwm", "filtration_fan_pwm_target", "filtration_fan_rpm"}
 
 // chamberFiltrationPaths is where the filtration fan keys of a chamber block
 // land, keyed by the firmware's name.
 //
 //nolint:gochecknoglobals // a read-only lookup table.
 var chamberFiltrationPaths = map[string]string{
+	"filtration_fan_pwm":        chamberFiltrationPWMPath,
 	"filtration_fan_pwm_target": chamberFiltrationTargetPath,
 	"filtration_fan_rpm":        chamberFiltrationFanPath,
 }
@@ -46,9 +56,12 @@ var chamberFiltrationPaths = map[string]string{
 // chamberPaths is where the rest of a chamber block lands. Each key keeps the
 // firmware's name, which is also the argument its setter takes. A fan target
 // of -1 means the fans run on their own, and the light is a percentage.
+// fan_pwm is the PWM both cooling fans run at now, in percent, whatever set
+// it. Only firmware built from Prusa-Firmware-Buddy 07f20db2 and later sends it.
 //
 //nolint:gochecknoglobals,gosec // a read-only lookup table. G101 takes the "pw" of "fan_pwm_target" for a password.
 var chamberPaths = map[string]string{
+	"fan_pwm":        "/chamber/fan_pwm",
 	"fan_pwm_target": "/chamber/fan_pwm_target",
 	"fan_1_rpm":      "/chamber/fan_1_rpm",
 	"fan_2_rpm":      "/chamber/fan_2_rpm",
@@ -156,7 +169,7 @@ func (s *Session) reportEnclosureBlock(block map[string]json.RawMessage) {
 func (s *Session) reportChamberFiltration(block map[string]json.RawMessage) {
 	fitted := false
 
-	for _, key := range []string{"filtration_fan_pwm_target", "filtration_fan_rpm"} {
+	for _, key := range chamberFiltrationKeys {
 		if value, said := block[key]; said {
 			fitted = true
 
@@ -171,8 +184,9 @@ func (s *Session) reportChamberFiltration(block map[string]json.RawMessage) {
 	}
 
 	if s.chamberFiltration.Swap(false) {
-		s.report(connectorapi.StatePatch{Path: chamberFiltrationTargetPath, Value: nullValue})
-		s.report(connectorapi.StatePatch{Path: chamberFiltrationFanPath, Value: nullValue})
+		for _, key := range chamberFiltrationKeys {
+			s.report(connectorapi.StatePatch{Path: chamberFiltrationPaths[key], Value: nullValue})
+		}
 	}
 }
 

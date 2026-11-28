@@ -199,6 +199,18 @@ func TestTheTreeShapedTelemetryIsReadAsItIs(t *testing.T) {
 			active: activity{"0": true, "0.1": true},
 		},
 		{
+			name: "the PWM of a head's fans",
+			tools: `{"0":{"active":true,"heatbreak_fan_rpm":7000,"heatbreak_fan_pwm":100,` +
+				`"print_fan_rpm":2100,"print_fan_pwm":15}}`,
+			want: map[string]string{
+				tool("0", connectorapi.HeatbreakFanRPM): "7000",
+				tool("0", connectorapi.HeatbreakFanPWM): "100",
+				tool("0", connectorapi.PrintFanRPM):     "2100",
+				tool("0", connectorapi.PrintFanPWM):     "15",
+			},
+			active: activity{"0": true},
+		},
+		{
 			name:  "a toolchanger with no head picked",
 			tools: `{"0":{"active":false,"nozzle_temp":30},"1":{"active":false},"x":{"nozzle_temp":1}}`,
 			want: map[string]string{

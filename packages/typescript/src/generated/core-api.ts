@@ -5034,6 +5034,11 @@ export interface components {
             feeder?: components["schemas"]["DeviceFeeder"] | null;
             /**
              * Format: double
+             * @description How hard a head's heatbreak fan is driven now, as a PWM percentage from 0 to 100. Absent when the printer does not report it.
+             */
+            heatbreak_fan_pwm?: number;
+            /**
+             * Format: double
              * @description The speed of a head's heatbreak fan, in revolutions per minute.
              */
             heatbreak_fan_rpm?: number;
@@ -5061,6 +5066,11 @@ export interface components {
              * @description The weight of that filament, in grams. Absent when the printer cannot turn length into weight.
              */
             odometer_weight?: number;
+            /**
+             * Format: double
+             * @description How hard a head's print fan is driven now, as a PWM percentage from 0 to 100. It counts whatever set the fan: a manual value, the printer's own control or a safety override. Absent when the printer does not report it.
+             */
+            print_fan_pwm?: number;
             /**
              * Format: double
              * @description The speed of a head's print fan, in revolutions per minute.

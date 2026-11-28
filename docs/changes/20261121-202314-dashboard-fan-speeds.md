@@ -3,6 +3,8 @@
 - An XL with its enclosure on now reports the speed of its filtration fan at /enclosure/fan_rpm. The node goes when the enclosure is switched off.
 - A CORE One whose firmware reports the fan of the official filter now has its speed at /chamber/filtration_fan_rpm and its target at /chamber/filtration_fan_pwm_target. The new verb core.command.set_chamber_filtration_fan_target sets the target, and the server refuses it for a printer that reports no such fan.
 - On a CORE One with the official filter, the Printer card on a dashboard shows the filtration fan in place of the two chamber fans. The chamber controls on the printer's page then set the filtration fan, which is the fan that holds the chamber target.
+- A printer whose firmware reports how hard its fans are driven now has that PWM, in percent, beside each fan speed. It is at /tools/<id>/print_fan_pwm and /tools/<id>/heatbreak_fan_pwm, and on a CORE One also at /chamber/fan_pwm and /chamber/filtration_fan_pwm. Each tool of the device record carries print_fan_pwm and heatbreak_fan_pwm. Unlike a fan target, the PWM is also known while a fan runs on its own.
+- [sdk] connectorapi names the PWM of a head's two fans: the tool members PrintFanPWM and HeatbreakFanPWM, and the fields of the same names on Tool. A driver writes them in percent, from 0 to 100.
 
 ### Fixed
 - The nozzle, bed and chamber temperatures on a dashboard's Printer card now update live. Before, they showed the readings from when the page was opened.
