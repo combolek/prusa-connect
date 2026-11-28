@@ -12,6 +12,7 @@ import {
   dialogOf,
   fansOf,
   isFanPath,
+  isTemperaturePath,
   NOZZLE_PATH,
   numberAt,
   activeHeadOf,
@@ -429,5 +430,19 @@ describe('fansOf', () => {
     expect(isFanPath('/chamber/fan_pwm_target')).toBe(false);
     expect(isFanPath('/tools/0.1/print_fan_rpm')).toBe(false);
     expect(isFanPath('/tools/0/nozzle_temp')).toBe(false);
+  });
+});
+
+describe('isTemperaturePath', () => {
+  it('knows a temperature or its target from any other reading', () => {
+    expect(isTemperaturePath('/tools/0/nozzle_temp')).toBe(true);
+    expect(isTemperaturePath('/tools/3/nozzle_target_temp')).toBe(true);
+    expect(isTemperaturePath('/temperature/bed')).toBe(true);
+    expect(isTemperaturePath('/temperature/bed_target')).toBe(true);
+    expect(isTemperaturePath('/temperature/chamber')).toBe(true);
+    expect(isTemperaturePath('/temperature/chamber_target')).toBe(true);
+    expect(isTemperaturePath('/tools/0.1/nozzle_temp')).toBe(false);
+    expect(isTemperaturePath('/tools/0/print_fan_rpm')).toBe(false);
+    expect(isTemperaturePath('/temperature/ambient')).toBe(false);
   });
 });

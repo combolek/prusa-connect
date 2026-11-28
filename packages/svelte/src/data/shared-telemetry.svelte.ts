@@ -9,8 +9,8 @@
 //
 // Each printer also gets the stored readings of the last hour, of the charted
 // paths only, read once when a chart first follows it (ADR-20261008-sww rule
-// 27). A card that shows a printer's fans reads no history. It keeps only the
-// newest speed of each fan, from the same stream.
+// 27). A card of one printer reads no history. It reads only the newest value
+// of each temperature and fan speed, from the same stream.
 //
 // A class, because every chart of a page shares it (svelte-5.md). The client
 // and the timers come in through the constructor, so a test drives it with
@@ -24,6 +24,7 @@ import {
   CHAMBER_PATH,
   CHAMBER_TARGET_PATH,
   isFanPath,
+  isTemperaturePath,
   mergeSeries,
   NOZZLE_PATH,
   NOZZLE_TARGET_PATH,
@@ -114,12 +115,16 @@ interface Followed {
   /** One live series per charted path. A path no chart draws has none. */
   readonly live: Readonly<Record<string, LivePath>>;
   /**
-   * The newest speed of each fan, by path, and `null` for a fan whose node
-   * the printer removed. A map with a signal per key, so a frame redraws only
-   * the box of the fan it moved.
+   * The newest value of each temperature and fan speed, by path, and `null`
+   * for a node the printer removed. A map with a signal per key, so a frame
+   * redraws only the box of the reading it moved.
    */
-  readonly fans: SvelteMap<string, number | null>;
+  readonly latest: SvelteMap<string, number | null>;
 }
+
+/** True for a path a card of one printer reads as its newest value. */
+const isLatestPath = (path: string): boolean =>
+  isTemperaturePath(path) || isFanPath(path);
 
 const livePaths = (): Readonly<Record<string, LivePath>> =>
   Object.fromEntries(CHARTED_PATHS.map((path) => [path, new LivePath()]));
@@ -184,7 +189,7 @@ export class SharedTelemetry {
         stored: new DeviceSamples(this.#client, deviceId),
         historyRead: false,
         live: livePaths(),
-        fans: new SvelteMap(),
+        latest: new SvelteMap(),
       };
       this.#followed.set(deviceId, held);
       this.#count = this.#followed.size;
@@ -219,13 +224,14 @@ export class SharedTelemetry {
   }
 
   /**
-   * The newest speed of one fan of a followed printer, in revolutions per
-   * minute. Undefined while no frame has carried it, and `null` once the
-   * printer removed the node, so a reader does not fall back to an older
-   * snapshot of a fan that is gone.
+   * The newest value at one temperature or fan path of a followed printer.
+   * Undefined while no frame has carried it, and `null` once the printer
+   * removed the node, so a reader does not fall back to an older snapshot of
+   * a reading that is gone, such as the chamber of an XL whose enclosure was
+   * switched off.
    */
-  fanSpeed(deviceId: string, path: string): number | null | undefined {
-    return this.#followed.get(deviceId)?.fans.get(path);
+  latest(deviceId: string, path: string): number | null | undefined {
+    return this.#followed.get(deviceId)?.latest.get(path);
   }
 
   /** True while the stored readings of one printer are being read. */
@@ -236,15 +242,15 @@ export class SharedTelemetry {
   /**
    * Applies one frame. Public so a test drives the store with no socket. A
    * frame about a printer nobody follows, or a path no chart draws and no
-   * card reads as a fan, is dropped. A frame changes the one series or the
-   * one fan it belongs to.
+   * card reads, is dropped. A frame changes only the series and the newest
+   * value of its own path.
    */
   apply(event: StreamEvent): void {
     const sample = sampleOf(event);
     if (sample === undefined) {
       const removed = removalOf(event);
-      if (removed !== undefined && isFanPath(removed.path)) {
-        this.#followed.get(removed.deviceId)?.fans.set(removed.path, null);
+      if (removed !== undefined && isLatestPath(removed.path)) {
+        this.#followed.get(removed.deviceId)?.latest.set(removed.path, null);
       }
 
       return;
@@ -252,11 +258,8 @@ export class SharedTelemetry {
     if (typeof sample.value !== 'number') return;
     const held = this.#followed.get(sample.deviceId);
     if (held === undefined) return;
-    if (isFanPath(sample.path)) {
-      held.fans.set(sample.path, sample.value);
-
-      return;
-    }
+    // A charted temperature is both a line of a chart and a reading of a card.
+    if (isLatestPath(sample.path)) held.latest.set(sample.path, sample.value);
     const live = held.live[sample.path];
     if (live === undefined) return;
 

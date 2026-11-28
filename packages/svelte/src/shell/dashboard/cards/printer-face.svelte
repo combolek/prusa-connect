@@ -12,8 +12,8 @@
   of the box it sits in (frontend-css.md, container queries): the drawing
   shows once there is room beside the name, and the heaters fold under each
   other in a narrow tile. In a tile of many printers the heaters and the
-  material go last, under the print. Only a tile of one printer hands the face
-  its fans, because only it follows the printer's live readings.
+  material go last, under the print. Only a tile of one printer follows the
+  printer's live readings, so only it hands the face live heaters and the fans.
 -->
 <script lang="ts">
   import FanIcon from '@lucide/svelte/icons/fan';
@@ -60,7 +60,7 @@
     frame,
     dense = false,
     fans = [],
-    fansNote,
+    liveNote,
   }: {
     view: PrinterView;
     fields: readonly PrinterField[];
@@ -71,8 +71,8 @@
     dense?: boolean;
     /** The printer's fans and their speeds, from a tile that follows it live. */
     fans?: readonly FanReading[];
-    /** Why the speeds of the fans are not live, while they are not. */
-    fansNote?: string | undefined;
+    /** Why the temperatures and fan speeds are not live, while they are not. */
+    liveNote?: string | undefined;
   } = $props();
 
   const { clock } = dashboardContext();
@@ -375,11 +375,15 @@
         </div>
       {/each}
     </dl>
-    {#if fansNote !== undefined}
-      <p data-part="printer-fans-note" class="text-xs text-muted-foreground">
-        {fansNote}
-      </p>
-    {/if}
+  {/if}
+
+  {#if liveNote !== undefined && (showsHeat || showsFans)}
+    <p
+      data-part="printer-live-note"
+      class={['text-xs text-muted-foreground', dense && 'order-3']}
+    >
+      {liveNote}
+    </p>
   {/if}
 
   {#if shows('issue') && view.statusNote !== undefined}

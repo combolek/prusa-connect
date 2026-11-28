@@ -255,6 +255,23 @@ const FAN_PATH =
 /** True for a path that holds the speed of a fan. */
 export const isFanPath = (path: string): boolean => FAN_PATH.test(path);
 
+const NOZZLE_TEMPERATURE_PATH =
+  /^\/tools\/(?:0|[1-9]\d*)\/nozzle(?:_target)?_temp$/;
+
+const HEATER_PATHS: ReadonlySet<string> = new Set([
+  BED_PATH,
+  BED_TARGET_PATH,
+  CHAMBER_PATH,
+  CHAMBER_TARGET_PATH,
+]);
+
+/**
+ * True for a path that holds a temperature or its target: the nozzle of any
+ * head, the bed and the chamber.
+ */
+export const isTemperaturePath = (path: string): boolean =>
+  HEATER_PATHS.has(path) || NOZZLE_TEMPERATURE_PATH.test(path);
+
 /**
  * The fans of a printer, in the order a card draws them. The two fans of a
  * head are those of `head`, and they are always listed, because every head

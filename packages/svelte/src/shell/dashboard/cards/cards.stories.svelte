@@ -111,7 +111,8 @@
   ]);
 
   const fleet = contextOf(FLEET);
-  // A page that already follows as many printers as it may.
+  // A page that already follows as many printers as it may, so a Printer
+  // card reads its temperatures and fans from the record.
   const fleetFull = { ...fleet, telemetry: quietTelemetry({ maxDevices: 0 }) };
   const noPrinters = contextOf([]);
   const allIdle = contextOf(FLEET.filter((device) => device.id === 'mk4'));
@@ -139,12 +140,12 @@
   />
 </Story>
 
-<Story name="Printer Fans Not Live" asChild>
+<Story name="Printer Not Live" asChild>
   <TileStory
     context={fleetFull}
     tile={PrinterTile}
     type="printer"
-    config={{ device: 'core', fields: ['state', 'fans'] }}
+    config={{ device: 'core' }}
   />
 </Story>
 

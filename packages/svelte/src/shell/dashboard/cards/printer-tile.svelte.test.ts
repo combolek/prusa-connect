@@ -22,7 +22,7 @@ const sampled = (path: string, value: number | null): StreamEvent =>
   );
 
 /** A printer whose record holds these readings. */
-const printer = (state: Record<string, number>): Device => {
+const printer = (state: Record<string, number | boolean>): Device => {
   const device = fakeDevice('p1', 'Garage');
 
   return { ...device, state: { ...device.state, ...state } };
@@ -149,11 +149,12 @@ describe('PrinterTile fans', () => {
       .not.toBeInTheDocument();
   });
 
-  it('follows nothing while it shows no fans', async () => {
+  // Without a heater or the fans, the tile reads nothing live.
+  it('follows nothing while it shows no heater and no fans', async () => {
     const { context, telemetry, timers } = pageWith(
       printer({ '/tools/0/print_fan_rpm': 0 }),
     );
-    await show(context, ['state', 'nozzle']);
+    await show(context, ['state', 'job', 'material']);
     timers.advance(100);
 
     await expect.element(page.getByText('Garage')).toBeVisible();
@@ -162,20 +163,106 @@ describe('PrinterTile fans', () => {
   });
 
   // A page that follows as many printers as it may refuses the tile. It shows
-  // the speeds in the record and says that they do not update.
-  it('says the speeds do not update while the page is full', async () => {
+  // the readings in the record and says that they do not update.
+  it('says the readings do not update while the page is full', async () => {
     const { context, telemetry } = pageWith(
-      printer({ '/tools/0/heatbreak_fan_rpm': 5200 }),
+      printer({
+        '/tools/0/heatbreak_fan_rpm': 5200,
+        '/temperature/bed': 60,
+      }),
       1,
     );
     telemetry.follow('other');
-    await show(context);
+    await show(context, ['state', 'bed', 'fans']);
 
     await expect.element(page.getByText('5,200 rpm')).toBeVisible();
+    expect(face()).toContain('60°');
     await expect
       .element(
-        page.getByText('These fan speeds do not update.', { exact: false }),
+        page.getByText('These temperatures and fan speeds do not update.', {
+          exact: false,
+        }),
       )
       .toBeVisible();
+  });
+});
+
+/** The words of the printer face, as one line. */
+const face = (): string =>
+  document.querySelector('[data-part="printer-face"]')?.textContent ?? '';
+
+describe('PrinterTile heaters', () => {
+  // The record is read once, so the tile reads each heater from the live
+  // stream. A tile that shows no fans still follows the printer for them.
+  it('moves the nozzle and the bed with the live stream', async () => {
+    const { context, stream, timers, telemetry } = pageWith(
+      printer({
+        '/tools/0/nozzle_temp': 25,
+        '/tools/0/nozzle_target_temp': 0,
+        '/temperature/bed': 24,
+      }),
+    );
+    await show(context, ['state', 'nozzle', 'bed']);
+    timers.advance(100);
+    expect(telemetry.following).toBe(1);
+
+    await expect.element(page.getByText('25°')).toBeVisible();
+    await stream.push(sampled('/tools/0/nozzle_temp', 212));
+    await stream.push(sampled('/tools/0/nozzle_target_temp', 215));
+    await stream.push(sampled('/temperature/bed', 58));
+
+    // A reading and its target are one element, "212° /215°".
+    await expect.poll(face).toMatch(/212°\s*\/215°/);
+    expect(face()).toContain('58°');
+    expect(face()).not.toContain('25°');
+  });
+
+  // The nozzle shown is the one of the head printing now.
+  it('reads the nozzle of the head printing now', async () => {
+    const { context, stream, timers } = pageWith(
+      printer({
+        '/tools/0/nozzle_temp': 30,
+        '/tools/1/nozzle_temp': 200,
+        '/tools/1/active': true,
+      }),
+    );
+    await show(context, ['state', 'nozzle']);
+    timers.advance(100);
+
+    await stream.push(sampled('/tools/0/nozzle_temp', 31));
+    await stream.push(sampled('/tools/1/nozzle_temp', 240));
+
+    await expect.element(page.getByText('240°')).toBeVisible();
+    expect(face()).not.toContain('31°');
+  });
+
+  // An enclosed printer gets its chamber box as soon as it reports one, and an
+  // XL loses it when the enclosure is switched off, whatever the record says.
+  it('shows the chamber while the printer reports it', async () => {
+    const { context, stream, timers } = pageWith(
+      printer({ '/temperature/chamber': 30 }),
+    );
+    await show(context, ['state', 'chamber']);
+    timers.advance(100);
+
+    await expect.element(page.getByText('30°')).toBeVisible();
+    await stream.push(sampled('/temperature/chamber', 33));
+    await expect.element(page.getByText('33°')).toBeVisible();
+
+    await stream.push(sampled('/temperature/chamber', null));
+    await expect.element(page.getByText('33°')).not.toBeInTheDocument();
+    expect(face()).not.toContain('30°');
+  });
+
+  it('draws a chamber box once a printer with none in its record reports one', async () => {
+    const { context, stream, timers } = pageWith(printer({}));
+    await show(context, ['state', 'chamber']);
+    timers.advance(100);
+
+    await expect.element(page.getByText('Garage')).toBeVisible();
+    expect(face()).not.toContain('°');
+
+    await stream.push(sampled('/temperature/chamber', 29));
+    await expect.element(page.getByText('29°')).toBeVisible();
   });
 });

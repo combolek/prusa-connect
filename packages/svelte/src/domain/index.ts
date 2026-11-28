@@ -109,6 +109,7 @@ export {
   FLOW_PATH,
   heatbreakFanPath,
   isFanPath,
+  isTemperaturePath,
   JOB_DISPLAY_PATH,
   JOB_PATH_PATH,
   JOB_PROGRESS_PATH,

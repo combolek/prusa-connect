@@ -161,17 +161,43 @@ describe('SharedTelemetry', () => {
     hub.apply(sampled('a', '/enclosure/fan_rpm', 1500));
     hub.apply(sampled('z', '/tools/0/print_fan_rpm', 100));
 
-    expect(hub.fanSpeed('a', '/tools/0/print_fan_rpm')).toBe(4200);
-    expect(hub.fanSpeed('a', '/enclosure/fan_rpm')).toBe(1500);
-    expect(hub.fanSpeed('a', '/chamber/fan_1_rpm')).toBeUndefined();
-    expect(hub.fanSpeed('z', '/tools/0/print_fan_rpm')).toBeUndefined();
+    expect(hub.latest('a', '/tools/0/print_fan_rpm')).toBe(4200);
+    expect(hub.latest('a', '/enclosure/fan_rpm')).toBe(1500);
+    expect(hub.latest('a', '/chamber/fan_1_rpm')).toBeUndefined();
+    expect(hub.latest('z', '/tools/0/print_fan_rpm')).toBeUndefined();
     expect(hub.points('a', '/tools/0/print_fan_rpm')).toEqual([]);
 
     hub.apply(sampled('a', '/enclosure/fan_rpm', null));
-    expect(hub.fanSpeed('a', '/enclosure/fan_rpm')).toBeNull();
-    // A removed node on a path that is not a fan is no speed either.
-    hub.apply(sampled('a', NOZZLE_PATH, null));
-    expect(hub.fanSpeed('a', NOZZLE_PATH)).toBeUndefined();
+    expect(hub.latest('a', '/enclosure/fan_rpm')).toBeNull();
+    // A removed node on a path no card reads is kept nowhere.
+    hub.apply(sampled('a', '/speed', null));
+    expect(hub.latest('a', '/speed')).toBeUndefined();
+  });
+
+  // A card of one printer reads every heater live. A temperature a chart
+  // draws still grows its line, and the nozzle of a head no chart draws is
+  // only a reading. The chamber of an XL goes when its enclosure is off.
+  it('keeps the newest temperature of every heater beside the charted lines', () => {
+    const { client } = recording();
+    const hub = new SharedTelemetry(client, { timers: fakeClock() });
+    hub.follow('a', { history: false });
+
+    hub.apply(sampled('a', NOZZLE_PATH, 214));
+    hub.apply(sampled('a', NOZZLE_PATH, 215));
+    hub.apply(sampled('a', '/tools/1/nozzle_target_temp', 250));
+    hub.apply(sampled('a', BED_PATH, 60));
+    hub.apply(sampled('a', '/temperature/chamber', 31));
+
+    expect(hub.latest('a', NOZZLE_PATH)).toBe(215);
+    expect(hub.points('a', NOZZLE_PATH).map((point) => point.value)).toEqual([
+      214, 215,
+    ]);
+    expect(hub.latest('a', '/tools/1/nozzle_target_temp')).toBe(250);
+    expect(hub.points('a', '/tools/1/nozzle_target_temp')).toEqual([]);
+    expect(hub.latest('a', BED_PATH)).toBe(60);
+
+    hub.apply(sampled('a', '/temperature/chamber', null));
+    expect(hub.latest('a', '/temperature/chamber')).toBeNull();
   });
 
   // The first speed of a fan adds a key, which every reader of a fan not seen
@@ -186,11 +212,11 @@ describe('SharedTelemetry', () => {
 
     const stop = $effect.root(() => {
       $effect(() => {
-        hub.fanSpeed('a', '/tools/0/print_fan_rpm');
+        hub.latest('a', '/tools/0/print_fan_rpm');
         counts.print += 1;
       });
       $effect(() => {
-        hub.fanSpeed('a', '/tools/0/heatbreak_fan_rpm');
+        hub.latest('a', '/tools/0/heatbreak_fan_rpm');
         counts.hotend += 1;
       });
     });
