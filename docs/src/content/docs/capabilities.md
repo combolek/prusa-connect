@@ -416,6 +416,21 @@ A verb accepts exactly the arguments for which the descriptor carries an argumen
 - **limit** none
 - **supported** any
 
+### `core.command.set_chamber_filtration_fan_target` {#core-command-set-chamber-filtration-fan-target}
+
+- **arguments** `chamber.filtration_fan_pwm_target`
+- **declared by** 4 of 13
+
+#### `chamber.filtration_fan_pwm_target` {#core-command-set-chamber-filtration-fan-target-chamber-filtration-fan-pwm-target}
+
+- **key** `core.command.set_chamber_filtration_fan_target#chamber.filtration_fan_pwm_target`
+- **kind** `integer`
+- **required** yes
+- **default** none
+- **min** none
+- **limit** none
+- **supported** any
+
 ### `core.command.set_chamber_led_intensity` {#core-command-set-chamber-led-intensity}
 
 - **arguments** `chamber.led_intensity`
@@ -947,10 +962,10 @@ The profile tier narrows a driver's baseline for a model running a firmware rang
 
 | model | firmware from | firmware to | keys |
 | --- | --- | --- | --- |
-| `CoreOne` | `6.4.0-0` | open | 118 |
-| `CoreOneL` | `6.4.0-0` | open | 118 |
-| `CoreOneL_INDX` | `6.4.0-0` | open | 119 |
-| `CoreOne_INDX` | `6.4.0-0` | open | 119 |
+| `CoreOne` | `6.4.0-0` | open | 120 |
+| `CoreOneL` | `6.4.0-0` | open | 120 |
+| `CoreOneL_INDX` | `6.4.0-0` | open | 121 |
+| `CoreOne_INDX` | `6.4.0-0` | open | 121 |
 | `IX` | `6.4.0-0` | open | 108 |
 | `MINI` | `6.4.0-0` | open | 104 |
 | `MK3.5` | `6.4.0-0` | open | 108 |

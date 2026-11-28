@@ -116,6 +116,28 @@
     '/chamber/led_intensity': 100,
   });
 
+  // The same CORE One with the official filter: the filtration fan holds the
+  // chamber at its target on Auto, and the cooling fans stand still.
+  const coreOneFiltered: Device = {
+    ...coreOne,
+    capabilities: [
+      ...(coreOne.capabilities ?? []),
+      'core.command.set_chamber_filtration_fan_target',
+      'core.command.set_chamber_filtration_fan_target#chamber.filtration_fan_pwm_target',
+    ],
+  };
+
+  const chamberFiltered = readings({
+    '/temperature/chamber': 67.3,
+    '/temperature/chamber_target': 67,
+    '/chamber/fan_pwm_target': -1,
+    '/chamber/fan_1_rpm': 0,
+    '/chamber/fan_2_rpm': 0,
+    '/chamber/filtration_fan_pwm_target': -1,
+    '/chamber/filtration_fan_rpm': 2350,
+    '/chamber/led_intensity': 100,
+  });
+
   const MATERIAL = 'material_package_instance/package/material/abbreviation';
 
   // Two heads in the tool tree. Head 1 prints and head 0 heats to its own
@@ -216,6 +238,14 @@
   <PrinterControlsPanel
     device={coreOne}
     telemetry={chamberWarming}
+    {commands}
+  />
+</Story>
+
+<Story name="Chamber With The Official Filter" asChild>
+  <PrinterControlsPanel
+    device={coreOneFiltered}
+    telemetry={chamberFiltered}
     {commands}
   />
 </Story>

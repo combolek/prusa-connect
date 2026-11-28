@@ -481,6 +481,8 @@ state tree:
 | `chamber.target_temp` | `/temperature/chamber_target` | whole degrees; 0 is no target |
 | `chamber.fan_pwm_target` | `/chamber/fan_pwm_target` | percent; -1 while the fans run on their own |
 | `chamber.fan_1_rpm`, `chamber.fan_2_rpm` | `/chamber/fan_1_rpm`, `/chamber/fan_2_rpm` | |
+| `chamber.filtration_fan_rpm` | `/chamber/filtration_fan_rpm` | only with the official filter |
+| `chamber.filtration_fan_pwm_target` | `/chamber/filtration_fan_pwm_target` | percent; -1 while the fan runs on its own; only with the official filter |
 | `chamber.led_intensity` | `/chamber/led_intensity` | percent |
 | `enclosure.temp` | `/temperature/chamber` | XL with its enclosure on; whole degrees |
 | `enclosure.fan_rpm` | `/enclosure/fan_rpm` | XL with its enclosure on; the filtration fan |
@@ -521,6 +523,21 @@ The fan speeds are part of what makes the firmware send a full frame, and from
 telemetry within seconds on that firmware. Older firmware reports a new target
 or light with the next full frame, after up to five minutes. The driver writes
 only what the printer reports.
+
+Firmware that knows the official filter's fan sends `filtration_fan_rpm` and
+`filtration_fan_pwm_target` in the chamber block while the official filter is
+the filtration backend. Released firmware up to 8.0.2 sends neither. With the
+official filter, the filtration fan cools the chamber in place of the two
+cooling fans. It holds the air under the target only while it runs on its own,
+and the cooling fans then run only in manual mode. A chamber block without the
+two keys removes both nodes.
+
+The host sets the filtration fan's target with
+`core.command.set_chamber_filtration_fan_target`, sent as `SET_VALUE` with
+`chamber.filtration_fan_pwm_target`. The profile offers it on every CORE One,
+but the driver refuses it with `CapabilityNotSupported` until the printer has
+reported the fan on this session. Firmware that does not know the key skips it
+without an error and still answers that the command finished.
 
 An XL sends the enclosure block only while the enclosure is on. A full frame,
 one that carries `temp_bed`, with neither block removes the chamber reading

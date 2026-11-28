@@ -55,19 +55,23 @@ const (
 	VerbZPowerMove           = connectorapi.Capability("core.command.z_power_move")
 	VerbSetChamberTemp       = connectorapi.Capability("core.command.set_chamber_target_temp")
 	VerbSetChamberFan        = connectorapi.Capability("core.command.set_chamber_fan_target")
-	VerbSetChamberLED        = connectorapi.Capability("core.command.set_chamber_led_intensity")
-	VerbSetAddonPower        = connectorapi.Capability("core.command.set_addon_power")
-	VerbSetToolDiameter      = connectorapi.Capability("core.command.set_tool_nozzle_diameter")
-	VerbSetToolHardened      = connectorapi.Capability("core.command.set_tool_hardened")
-	VerbSetToolHighFlow      = connectorapi.Capability("core.command.set_tool_high_flow")
-	VerbSetEnclosure         = connectorapi.Capability("core.command.set_enclosure_enabled")
-	VerbSetEnclosureFilter   = connectorapi.Capability("core.command.set_enclosure_printing_filtration")
-	VerbSetEnclosurePost     = connectorapi.Capability("core.command.set_enclosure_postprint")
-	VerbSetEnclosurePostFor  = connectorapi.Capability("core.command.set_enclosure_postprint_filtration_time")
-	VerbSetHostname          = connectorapi.Capability("core.command.set_hostname")
-	VerbDialogAction         = connectorapi.Capability("core.command.dialog_action")
-	VerbUpgrade              = connectorapi.Capability("core.command.upgrade")
-	VerbFlash                = connectorapi.Capability("core.command.flash")
+	// VerbSetChamberFiltrationFan sets the target of the official filter's
+	// fan. Only firmware that reports the fan takes it, so the session refuses
+	// it until the printer has (reportChamberFiltration).
+	VerbSetChamberFiltrationFan = connectorapi.Capability("core.command.set_chamber_filtration_fan_target")
+	VerbSetChamberLED           = connectorapi.Capability("core.command.set_chamber_led_intensity")
+	VerbSetAddonPower           = connectorapi.Capability("core.command.set_addon_power")
+	VerbSetToolDiameter         = connectorapi.Capability("core.command.set_tool_nozzle_diameter")
+	VerbSetToolHardened         = connectorapi.Capability("core.command.set_tool_hardened")
+	VerbSetToolHighFlow         = connectorapi.Capability("core.command.set_tool_high_flow")
+	VerbSetEnclosure            = connectorapi.Capability("core.command.set_enclosure_enabled")
+	VerbSetEnclosureFilter      = connectorapi.Capability("core.command.set_enclosure_printing_filtration")
+	VerbSetEnclosurePost        = connectorapi.Capability("core.command.set_enclosure_postprint")
+	VerbSetEnclosurePostFor     = connectorapi.Capability("core.command.set_enclosure_postprint_filtration_time")
+	VerbSetHostname             = connectorapi.Capability("core.command.set_hostname")
+	VerbDialogAction            = connectorapi.Capability("core.command.dialog_action")
+	VerbUpgrade                 = connectorapi.Capability("core.command.upgrade")
+	VerbFlash                   = connectorapi.Capability("core.command.flash")
 
 	// The raw gcode pair (ADR-20260825-z65). They are two keys and not one verb with a
 	// forced flag because a profile that withholds the out-of-band frame has to
@@ -362,13 +366,16 @@ var wireTable = map[connectorapi.Capability]verb{
 		"gcode": text(true, maxRawGCode),
 	}},
 
-	// SET_VALUE frames. Twelve setters share one command name, and the argument
+	// SET_VALUE frames. Thirteen setters share one command name, and the argument
 	// names are the only thing that says which one was meant.
 	VerbSetChamberTemp: {frame: frameJSON, command: setValueCommand, args: map[string]connectorapi.Value{
 		"chamber.target_temp": in(celsius, boundedInteger(minChamberTemp, maxChamberTemp)),
 	}},
 	VerbSetChamberFan: {frame: frameJSON, command: setValueCommand, args: map[string]connectorapi.Value{
 		"chamber.fan_pwm_target": in(percent, boundedInteger(fanAutomatic, percentLimit)),
+	}},
+	VerbSetChamberFiltrationFan: {frame: frameJSON, command: setValueCommand, args: map[string]connectorapi.Value{
+		"chamber.filtration_fan_pwm_target": in(percent, boundedInteger(fanAutomatic, percentLimit)),
 	}},
 	VerbSetChamberLED: {frame: frameJSON, command: setValueCommand, args: map[string]connectorapi.Value{
 		"chamber.led_intensity": in(percent, boundedInteger(0, percentLimit)),

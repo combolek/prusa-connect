@@ -704,6 +704,79 @@ describe('PrinterControlsPanel', () => {
     );
   });
 
+  // With the official filter the filtration fan cools the chamber and holds
+  // its target, and the cooling fans stand still on Auto. So the control reads
+  // and sets the filtration fan, and its note follows that fan's mode.
+  it('controls the filtration fan of a printer with the official filter', async () => {
+    const onCommand = vi.fn();
+    const filtered: TelemetrySource = {
+      value: (path) =>
+        ({
+          ...READINGS,
+          '/chamber/fan_pwm_target': -1,
+          '/chamber/filtration_fan_pwm_target': 40,
+          '/chamber/filtration_fan_rpm': 2350,
+          '/temperature/chamber_target': 67,
+        })[path],
+      points: () => [],
+    };
+    const verbs = [
+      ...EVERY_VERB,
+      'core.command.set_chamber_filtration_fan_target',
+      'core.command.set_chamber_target_temp',
+      'core.command.set_chamber_target_temp#chamber.target_temp',
+    ];
+
+    const first = await render(PrinterControlsPanel, {
+      props: props({
+        commands: { onCommand },
+        telemetry: filtered,
+        device: printer('IDLE', verbs),
+      }),
+    });
+
+    await expect
+      .element(page.getByText('Filtration fan', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('radio', { name: 'Manual' }))
+      .toBeChecked();
+    await expect
+      .element(page.getByRole('slider', { name: 'Filtration fan speed' }))
+      .toHaveAttribute('aria-valuenow', '40');
+    await expect
+      .element(
+        page.getByText(
+          'The printer takes a new chamber target, or Cool down, only while the filtration fan runs on Auto.',
+        ),
+      )
+      .toBeVisible();
+
+    await page.getByRole('radio', { name: 'Auto' }).click();
+
+    expect(onCommand).toHaveBeenLastCalledWith(
+      'core.command.set_chamber_filtration_fan_target',
+      { 'chamber.filtration_fan_pwm_target': '-1' },
+    );
+
+    // A printer that reports the fan and has no setter for it gets no fan
+    // control, and never one for the cooling fans that stand still.
+    await first.unmount();
+    await render(PrinterControlsPanel, {
+      props: props({
+        telemetry: filtered,
+        device: printer('IDLE', EVERY_VERB),
+      }),
+    });
+
+    await expect
+      .element(page.getByRole('slider', { name: 'Light' }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('radio', { name: 'Auto' }))
+      .not.toBeInTheDocument();
+  });
+
   // A preset is a shortcut to a figure.
   it('sends the firmware figure for the material a reader picks', async () => {
     const onCommand = vi.fn();

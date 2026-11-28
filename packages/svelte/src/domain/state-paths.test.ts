@@ -422,11 +422,35 @@ describe('fansOf', () => {
     );
   });
 
+  // A CORE One with the official filter cools the chamber with the filtration
+  // fan, and the two cooling fans then stand still, so the card shows the one
+  // fan in place of the two.
+  it('lists the filtration fan of the official filter in place of the chamber fans', () => {
+    const fans = fansOf(
+      reading({
+        '/tools/0/print_fan_rpm': 676,
+        '/tools/0/heatbreak_fan_rpm': 8389,
+        '/chamber/fan_1_rpm': 0,
+        '/chamber/fan_2_rpm': 0,
+        '/chamber/filtration_fan_rpm': 2350,
+      }),
+      0,
+    );
+
+    expect(fans.map((fan) => [fan.fan, fan.rpm])).toEqual([
+      ['print', 676],
+      ['hotend', 8389],
+      ['filtration', 2350],
+    ]);
+  });
+
   it('knows a fan path from any other', () => {
     expect(isFanPath('/tools/2/print_fan_rpm')).toBe(true);
     expect(isFanPath('/tools/0/heatbreak_fan_rpm')).toBe(true);
     expect(isFanPath('/chamber/fan_1_rpm')).toBe(true);
     expect(isFanPath('/enclosure/fan_rpm')).toBe(true);
+    expect(isFanPath('/chamber/filtration_fan_rpm')).toBe(true);
+    expect(isFanPath('/chamber/filtration_fan_pwm_target')).toBe(false);
     expect(isFanPath('/chamber/fan_pwm_target')).toBe(false);
     expect(isFanPath('/tools/0.1/print_fan_rpm')).toBe(false);
     expect(isFanPath('/tools/0/nozzle_temp')).toBe(false);

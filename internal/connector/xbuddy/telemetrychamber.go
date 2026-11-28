@@ -14,12 +14,34 @@ const (
 	chamberTargetPath = "/temperature/chamber_target"
 )
 
-// filtrationFanPath is the speed of the filtration fan of an XL enclosure, in
+// enclosureFanPath is the speed of the filtration fan of an XL enclosure, in
 // revolutions per minute. The firmware reads it from the enclosure fan
 // (src/connect/marlin_printer.cpp) and sends it as the enclosure block's
-// fan_rpm. A CORE One sends no speed for its filtration fan, so only an XL
-// writes this node.
-const filtrationFanPath = "/enclosure/fan_rpm"
+// fan_rpm.
+const enclosureFanPath = "/enclosure/fan_rpm"
+
+// The filtration fan of a CORE One with the official filter: its speed in
+// revolutions per minute, and its target in the encoding of fan_pwm_target,
+// -1 while it runs on its own and a percentage while it is set by hand.
+//
+// The firmware sends the two in the chamber block only while the official
+// filter is the filtration backend. The filtration fan then cools the chamber
+// in place of the two cooling fans, which run only when set by hand
+// (src/feature/xbuddy_extension/xbuddy_extension.cpp). Released firmware up to
+// 8.0.2 sends neither.
+const (
+	chamberFiltrationFanPath    = "/chamber/filtration_fan_rpm"
+	chamberFiltrationTargetPath = "/chamber/filtration_fan_pwm_target"
+)
+
+// chamberFiltrationPaths is where the filtration fan keys of a chamber block
+// land, keyed by the firmware's name.
+//
+//nolint:gochecknoglobals // a read-only lookup table.
+var chamberFiltrationPaths = map[string]string{
+	"filtration_fan_pwm_target": chamberFiltrationTargetPath,
+	"filtration_fan_rpm":        chamberFiltrationFanPath,
+}
 
 // chamberPaths is where the rest of a chamber block lands. Each key keeps the
 // firmware's name, which is also the argument its setter takes. A fan target
@@ -35,6 +57,10 @@ var chamberPaths = map[string]string{
 
 // reportChamber writes what one telemetry frame says about the air inside the
 // printer, its fans and its light.
+//
+// A chamber block also carries the filtration fan while the official filter is
+// fitted. The block is sent whole, so a block without the fan removes what
+// this session wrote of it.
 //
 // Two blocks carry it (Prusa-Firmware-Buddy, src/connect/render.cpp). A CORE
 // One and a CORE One L send a chamber block in every full frame, with the
@@ -52,45 +78,13 @@ var chamberPaths = map[string]string{
 // means the enclosure was switched off, and the reading and the fan speed go.
 func (s *Session) reportChamber(fields map[string]json.RawMessage) {
 	if raw, present := fields["chamber"]; present {
-		block := chamberBlock(raw)
-
-		if temp, said := block["temp"]; said {
-			s.reportChamberReading(readingOrNull(temp))
-		}
-
-		if target, said := block["target_temp"]; said {
-			s.report(connectorapi.StatePatch{Path: chamberTargetPath, Value: target})
-		}
-
-		keys := make([]string, 0, len(chamberPaths))
-		for key := range chamberPaths {
-			keys = append(keys, key)
-		}
-
-		slices.Sort(keys)
-
-		for _, key := range keys {
-			if value, said := block[key]; said {
-				s.report(connectorapi.StatePatch{Path: chamberPaths[key], Value: value})
-			}
-		}
+		s.reportChamberBlock(chamberBlock(raw))
 
 		return
 	}
 
 	if raw, present := fields["enclosure"]; present {
-		block := chamberBlock(raw)
-
-		if temp, said := block["temp"]; said {
-			s.reportChamberReading(readingOrNull(temp))
-		}
-
-		// A fan that stands still reports 0, and 0 is a speed, not a missing
-		// reading.
-		if rpm, said := block["fan_rpm"]; said {
-			s.filtrationFanReported = true
-			s.report(connectorapi.StatePatch{Path: filtrationFanPath, Value: rpm})
-		}
+		s.reportEnclosureBlock(chamberBlock(raw))
 
 		return
 	}
@@ -103,9 +97,82 @@ func (s *Session) reportChamber(fields map[string]json.RawMessage) {
 		s.reportChamberReading(nullValue)
 	}
 
-	if s.filtrationFanReported {
-		s.filtrationFanReported = false
-		s.report(connectorapi.StatePatch{Path: filtrationFanPath, Value: nullValue})
+	if s.enclosureFanReported {
+		s.enclosureFanReported = false
+		s.report(connectorapi.StatePatch{Path: enclosureFanPath, Value: nullValue})
+	}
+}
+
+// reportChamberBlock writes the chamber block of a CORE One: the reading, the
+// target, the cooling fans, the light and the filtration fan.
+func (s *Session) reportChamberBlock(block map[string]json.RawMessage) {
+	if temp, said := block["temp"]; said {
+		s.reportChamberReading(readingOrNull(temp))
+	}
+
+	if target, said := block["target_temp"]; said {
+		s.report(connectorapi.StatePatch{Path: chamberTargetPath, Value: target})
+	}
+
+	keys := make([]string, 0, len(chamberPaths))
+	for key := range chamberPaths {
+		keys = append(keys, key)
+	}
+
+	slices.Sort(keys)
+
+	for _, key := range keys {
+		if value, said := block[key]; said {
+			s.report(connectorapi.StatePatch{Path: chamberPaths[key], Value: value})
+		}
+	}
+
+	// A block that is not an object says nothing about the fan, so it
+	// removes nothing either.
+	if block != nil {
+		s.reportChamberFiltration(block)
+	}
+}
+
+// reportEnclosureBlock writes the enclosure block of an XL: the reading and the
+// speed of the filtration fan.
+func (s *Session) reportEnclosureBlock(block map[string]json.RawMessage) {
+	if temp, said := block["temp"]; said {
+		s.reportChamberReading(readingOrNull(temp))
+	}
+
+	// A fan that stands still reports 0, and 0 is a speed, not a missing
+	// reading.
+	if rpm, said := block["fan_rpm"]; said {
+		s.enclosureFanReported = true
+		s.report(connectorapi.StatePatch{Path: enclosureFanPath, Value: rpm})
+	}
+}
+
+// reportChamberFiltration writes the filtration fan of one chamber block, and
+// removes the nodes a block without it leaves behind. The command path reads
+// whether the fan is fitted, so a setter for it goes only to a printer that
+// reports one.
+func (s *Session) reportChamberFiltration(block map[string]json.RawMessage) {
+	fitted := false
+
+	for _, key := range []string{"filtration_fan_pwm_target", "filtration_fan_rpm"} {
+		if value, said := block[key]; said {
+			fitted = true
+
+			s.report(connectorapi.StatePatch{Path: chamberFiltrationPaths[key], Value: value})
+		}
+	}
+
+	if fitted {
+		s.chamberFiltration.Store(true)
+
+		return
+	}
+
+	if s.chamberFiltration.Swap(false) {
+		s.report(connectorapi.StatePatch{Path: chamberFiltrationTargetPath, Value: nullValue})
+		s.report(connectorapi.StatePatch{Path: chamberFiltrationFanPath, Value: nullValue})
 	}
 }
 

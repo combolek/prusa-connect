@@ -240,9 +240,13 @@ type Session struct {
 	// chamberReported is whether the chamber reading in the tree is one this
 	// session wrote. Only the telemetry dispatch reads and writes it.
 	chamberReported bool
-	// filtrationFanReported is whether the filtration fan speed in the tree is
+	// enclosureFanReported is whether the filtration fan speed in the tree is
 	// one this session wrote. Only the telemetry dispatch reads and writes it.
-	filtrationFanReported bool
+	enclosureFanReported bool
+	// chamberFiltration is whether the printer's newest chamber block carried
+	// the filtration fan of the official filter. The telemetry dispatch writes
+	// it and the command path reads it, so it is atomic.
+	chamberFiltration atomic.Bool
 	// storagesReported is whether the connection held now has answered an
 	// INFO, and storagesChanged wakes a reader when an INFO moves either.
 	storagesReported bool
@@ -544,6 +548,16 @@ func (s *Session) Do(ctx context.Context, cmd connectorapi.Command) (connectorap
 	if !known || (!s.caps.Has(cmd.Verb) && !s.sends.Has(cmd.Verb)) {
 		return connectorapi.Result{}, connectorapi.CapabilityNotSupported.
 			New("the printer does not have that capability").
+			With(fault.StringParam("verb", cmd.Verb.String()))
+	}
+
+	// The profile offers the filtration fan's setter to every CORE One, and
+	// firmware that does not know the key skips it in a SET_VALUE without a
+	// word (src/connect/command.cpp). So it goes only to a printer whose
+	// telemetry reports the fan.
+	if cmd.Verb == VerbSetChamberFiltrationFan && !s.chamberFiltration.Load() {
+		return connectorapi.Result{}, connectorapi.CapabilityNotSupported.
+			New("the printer reports no filtration fan").
 			With(fault.StringParam("verb", cmd.Verb.String()))
 	}
 

@@ -68,6 +68,7 @@
     set_bed_temperature: HeatbedIcon,
     set_chamber_target_temp: ChamberIcon,
     set_chamber_fan_target: FanIcon,
+    set_chamber_filtration_fan_target: FanIcon,
     set_flow: NozzleIcon,
     set_heatbed_temperature: HeatbedIcon,
     set_idle: CircleIcon,

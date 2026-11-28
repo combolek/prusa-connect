@@ -344,6 +344,7 @@ The server answers `200`:
         "core.command.set_addon_power",
         "core.command.set_bed_temperature",
         "core.command.set_chamber_fan_target",
+        "core.command.set_chamber_filtration_fan_target",
         "core.command.set_chamber_led_intensity",
         "core.command.set_chamber_target_temp",
         "core.command.set_enclosure_enabled",

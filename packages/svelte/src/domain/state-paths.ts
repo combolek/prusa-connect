@@ -40,6 +40,15 @@ export const CHAMBER_LIGHT_PATH = '/chamber/led_intensity';
 export const CHAMBER_FAN_1_RPM_PATH = '/chamber/fan_1_rpm';
 export const CHAMBER_FAN_2_RPM_PATH = '/chamber/fan_2_rpm';
 /**
+ * The fan of the official filter on a CORE One: its speed in revolutions per
+ * minute, and its target as a percentage, with -1 while it runs on its own.
+ * Only firmware that knows the fan writes them, and only while the official
+ * filter is fitted. The filtration fan then cools the chamber in place of the
+ * two cooling fans, which run only in manual mode.
+ */
+export const CHAMBER_FILTRATION_FAN_RPM_PATH = '/chamber/filtration_fan_rpm';
+export const CHAMBER_FILTRATION_FAN_PATH = '/chamber/filtration_fan_pwm_target';
+/**
  * The speed of the filtration fan of an XL enclosure, in revolutions per
  * minute. The driver writes it only while the enclosure is on, and removes it
  * when the enclosure is switched off. A CORE One sends no speed for its
@@ -250,7 +259,7 @@ export interface FanReading {
 }
 
 const FAN_PATH =
-  /^(?:\/tools\/(?:0|[1-9]\d*)\/(?:print|heatbreak)_fan_rpm|\/chamber\/fan_[12]_rpm|\/enclosure\/fan_rpm)$/;
+  /^(?:\/tools\/(?:0|[1-9]\d*)\/(?:print|heatbreak)_fan_rpm|\/chamber\/(?:fan_[12]|filtration_fan)_rpm|\/enclosure\/fan_rpm)$/;
 
 /** True for a path that holds the speed of a fan. */
 export const isFanPath = (path: string): boolean => FAN_PATH.test(path);
@@ -278,6 +287,10 @@ export const isTemperaturePath = (path: string): boolean =>
  * has them. A speed that was not sent is undefined. The chamber fans and the
  * filtration fan are listed only when the printer reports them, so a printer
  * with no chamber and no enclosure shows no box for them.
+ *
+ * A CORE One with the official filter lists its filtration fan in place of the
+ * two cooling fans, because that fan cools the chamber then. An XL lists the
+ * filtration fan of its enclosure.
  */
 export const fansOf = (
   rpmAt: (path: string) => number | undefined,
@@ -289,12 +302,18 @@ export const fansOf = (
     return rpm === undefined ? [] : [{ fan, rpm }];
   };
 
+  const filter = fitted('filtration', CHAMBER_FILTRATION_FAN_RPM_PATH);
+
   return [
     { fan: 'print', rpm: rpmAt(printFanPath(head)) },
     { fan: 'hotend', rpm: rpmAt(heatbreakFanPath(head)) },
-    ...fitted('chamber1', CHAMBER_FAN_1_RPM_PATH),
-    ...fitted('chamber2', CHAMBER_FAN_2_RPM_PATH),
-    ...fitted('filtration', FILTRATION_FAN_RPM_PATH),
+    ...(filter.length > 0
+      ? filter
+      : [
+          ...fitted('chamber1', CHAMBER_FAN_1_RPM_PATH),
+          ...fitted('chamber2', CHAMBER_FAN_2_RPM_PATH),
+          ...fitted('filtration', FILTRATION_FAN_RPM_PATH),
+        ]),
   ];
 };
 

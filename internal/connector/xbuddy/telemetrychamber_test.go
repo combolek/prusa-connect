@@ -87,7 +87,7 @@ func TestAnEnclosureSwitchedOffTakesItsReadingAway(t *testing.T) {
 
 	printer.text(t, `{"state":"IDLE","progress":0}`)
 	printer.text(t, `{"state":"IDLE","temp_bed":24.0}`)
-	printer.awaitDialogTree(t, map[string]string{bedPath: "24.0", chamberTempPath: "null", filtrationFanPath: "null"})
+	printer.awaitDialogTree(t, map[string]string{bedPath: "24.0", chamberTempPath: "null", enclosureFanPath: "null"})
 }
 
 // The enclosure block carries the speed of the XL's filtration fan. A fan that
@@ -98,10 +98,10 @@ func TestAnEnclosureBlockReportsTheFiltrationFan(t *testing.T) {
 	printer := standHostile(t)
 
 	printer.text(t, `{"state":"PRINTING","enclosure":{"temp":31,"fan_rpm":1500,"time_in_use":3600}}`)
-	printer.awaitDialogTree(t, map[string]string{chamberTempPath: "31", filtrationFanPath: "1500"})
+	printer.awaitDialogTree(t, map[string]string{chamberTempPath: "31", enclosureFanPath: "1500"})
 
 	printer.text(t, `{"state":"IDLE","enclosure":{"temp":30,"fan_rpm":0,"time_in_use":3600}}`)
-	printer.awaitDialogTree(t, map[string]string{chamberTempPath: "30", filtrationFanPath: "0"})
+	printer.awaitDialogTree(t, map[string]string{chamberTempPath: "30", enclosureFanPath: "0"})
 }
 
 // A CORE One sends a chamber block and no enclosure block, so it gets no
@@ -115,8 +115,8 @@ func TestAChamberBlockWritesNoFiltrationFan(t *testing.T) {
 	printer.text(t, `{"state":"IDLE","temp_bed":26.0}`)
 	printer.awaitDialogTree(t, map[string]string{bedPath: "26.0", chamberTempPath: "null"})
 
-	if got := printer.dialogPatchCount(filtrationFanPath); got != 0 {
-		t.Errorf("%d patches arrived at %s from a machine with no enclosure", got, filtrationFanPath)
+	if got := printer.dialogPatchCount(enclosureFanPath); got != 0 {
+		t.Errorf("%d patches arrived at %s from a machine with no enclosure", got, enclosureFanPath)
 	}
 }
 

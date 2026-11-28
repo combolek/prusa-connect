@@ -1,7 +1,15 @@
-<!-- Chamber: how hard the enclosure fan runs, and how bright its light is. -->
+<!--
+  Chamber: how hard the enclosure fan runs, and how bright its light is.
+
+  A CORE One with the official filter cools the chamber with the filter's fan,
+  and only that fan holds the air under the chamber target. Its two cooling
+  fans then stand still on Auto. So while the printer reports the filtration
+  fan, the fan control is that fan's.
+-->
 <script lang="ts">
   import {
     CHAMBER_FAN_PATH,
+    CHAMBER_FILTRATION_FAN_PATH,
     CHAMBER_LIGHT_PATH,
     CHAMBER_TARGET_PATH,
   } from '../../../domain';
@@ -28,7 +36,10 @@
 
   let { resolve, reading, busy, onCommand }: SectionProps = $props();
 
-  const fan = $derived(resolve(VERBS.chamberFan));
+  const filtered = $derived(reading(CHAMBER_FILTRATION_FAN_PATH) !== undefined);
+  const fan = $derived(
+    resolve(filtered ? VERBS.chamberFiltrationFan : VERBS.chamberFan),
+  );
   const light = $derived(resolve(VERBS.chamberLight));
   const drawn = $derived(fan.kind !== 'absent' || light.kind !== 'absent');
   const reason = $derived(groupReason([fan, light]));
@@ -41,7 +52,9 @@
   // A CORE One reports its fan target and its light; an XL takes the light
   // and reports nothing of it. Each control shows what the printer reports,
   // what a person picked until the next report, or the firmware's default.
-  const reportedFan = $derived(reading(CHAMBER_FAN_PATH));
+  const reportedFan = $derived(
+    reading(filtered ? CHAMBER_FILTRATION_FAN_PATH : CHAMBER_FAN_PATH),
+  );
   const reportedLight = $derived(reading(CHAMBER_LIGHT_PATH));
 
   const modeOf = (fan: number | undefined): FanMode => {
@@ -67,7 +80,7 @@
   let lightPercent = $derived(reportedLight ?? PERCENT_MAX);
 
   // The fans hold the chamber under its target only while they run on their
-  // own, so a target set does nothing while they are set by hand.
+  // own, so a target set does nothing while they are in manual mode.
   const targetIgnored = $derived(
     mode !== 'auto' &&
       resolve(VERBS.chamberTemp).kind !== 'absent' &&
@@ -75,9 +88,13 @@
   );
 
   const sendFan = (target: number) =>
-    onCommand(VERBS.chamberFan, {
-      'chamber.fan_pwm_target': String(Math.round(target)),
-    });
+    filtered
+      ? onCommand(VERBS.chamberFiltrationFan, {
+          'chamber.filtration_fan_pwm_target': String(Math.round(target)),
+        })
+      : onCommand(VERBS.chamberFan, {
+          'chamber.fan_pwm_target': String(Math.round(target)),
+        });
 
   const chooseMode = (next: FanMode) => {
     mode = next;
@@ -117,7 +134,9 @@
     {#if fan.kind !== 'absent'}
       <div class="flex flex-col gap-2">
         <span id="{uid}-fan" class="text-xs font-medium text-muted-foreground">
-          {t('printerDetailControls.chamber.fan')}
+          {filtered
+            ? t('printerDetailControls.chamber.filtrationFan')
+            : t('printerDetailControls.chamber.fan')}
         </span>
         <ToggleGroup
           type="single"
@@ -142,7 +161,9 @@
 
         {#if targetIgnored}
           <p class="text-xs text-muted-foreground">
-            {t('printerDetailControls.chamber.targetIgnored')}
+            {filtered
+              ? t('printerDetailControls.chamber.filtrationTargetIgnored')
+              : t('printerDetailControls.chamber.targetIgnored')}
           </p>
         {/if}
 
@@ -153,7 +174,9 @@
             min={FAN_OFF}
             max={PERCENT_MAX}
             unit="%"
-            label={t('printerDetailControls.chamber.fanSpeed')}
+            label={filtered
+              ? t('printerDetailControls.chamber.filtrationFanSpeed')
+              : t('printerDetailControls.chamber.fanSpeed')}
             disabled={fanBlocked}
           />
         {/if}

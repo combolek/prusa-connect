@@ -207,6 +207,14 @@
           "kind": "integer",
           "required": true
         },
+        "core.command.set_chamber_filtration_fan_target": {
+          "flag": true
+        },
+        "core.command.set_chamber_filtration_fan_target#chamber.filtration_fan_pwm_target": {
+          "flag": true,
+          "kind": "integer",
+          "required": true
+        },
         "core.command.set_chamber_led_intensity": {
           "flag": true
         },
@@ -665,6 +673,14 @@
           "flag": true
         },
         "core.command.set_chamber_fan_target#chamber.fan_pwm_target": {
+          "flag": true,
+          "kind": "integer",
+          "required": true
+        },
+        "core.command.set_chamber_filtration_fan_target": {
+          "flag": true
+        },
+        "core.command.set_chamber_filtration_fan_target#chamber.filtration_fan_pwm_target": {
           "flag": true,
           "kind": "integer",
           "required": true
@@ -1131,6 +1147,14 @@
           "kind": "integer",
           "required": true
         },
+        "core.command.set_chamber_filtration_fan_target": {
+          "flag": true
+        },
+        "core.command.set_chamber_filtration_fan_target#chamber.filtration_fan_pwm_target": {
+          "flag": true,
+          "kind": "integer",
+          "required": true
+        },
         "core.command.set_chamber_led_intensity": {
           "flag": true
         },
@@ -1593,6 +1617,14 @@
           "flag": true
         },
         "core.command.set_chamber_fan_target#chamber.fan_pwm_target": {
+          "flag": true,
+          "kind": "integer",
+          "required": true
+        },
+        "core.command.set_chamber_filtration_fan_target": {
+          "flag": true
+        },
+        "core.command.set_chamber_filtration_fan_target#chamber.filtration_fan_pwm_target": {
           "flag": true,
           "kind": "integer",
           "required": true

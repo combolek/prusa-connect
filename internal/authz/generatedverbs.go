@@ -90,6 +90,7 @@ var generatedVerbs = []generatedVerb{
 	{verb: "core.command.send_transfer_info", class: ActionOperate},
 	{verb: "core.command.set_addon_power", class: ActionOperate},
 	{verb: "core.command.set_chamber_fan_target", class: ActionOperate},
+	{verb: "core.command.set_chamber_filtration_fan_target", class: ActionOperate},
 	{verb: "core.command.set_chamber_led_intensity", class: ActionOperate},
 	{verb: "core.command.set_chamber_target_temp", class: ActionOperate},
 	{verb: "core.command.set_enclosure_enabled", class: ActionOperate},

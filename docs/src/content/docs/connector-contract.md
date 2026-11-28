@@ -98,7 +98,7 @@ A driver that needs any of those provides them itself, and says so in its descri
 
 A command that fails carries a registered code, so a caller branches on the code rather than on a message. The codes host-side validation returns are in `sdk/connectorapi/faults.go` and are published on the [error reference](./error-codes.md).
 
-`connectorapi.CapabilityNotSupported` is the one code a driver raises itself, for a verb the resolved set does not carry. The host returns the same code when it refuses a verb before the driver is reached. Every other code on that list is decided above the driver and cannot reach a caller as something the printer said.
+`connectorapi.CapabilityNotSupported` is the one code a driver raises itself. It is for a verb the resolved set does not carry. It is also for a verb the printer's own reports show it lacks, such as the filtration fan's setter on a CORE One that reports no filtration fan. The host returns the same code when it refuses a verb before the driver is reached. Every other code on that list is decided above the driver and cannot reach a caller as something the printer said.
 
 ## Registration
 

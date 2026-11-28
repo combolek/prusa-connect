@@ -62,6 +62,12 @@ var (
 		VerbSetEnclosure, VerbSetEnclosureFilter, VerbSetEnclosurePost, VerbSetEnclosurePostFor,
 		VerbSetHostname,
 	}
+
+	// addedSetValue is the setters this repository added beyond the shipping
+	// builder, for keys newer firmware takes.
+	//
+	//nolint:gochecknoglobals // test data.
+	addedSetValue = []connectorapi.Capability{VerbSetChamberFiltrationFan}
 )
 
 // The rewrite is the piece of knowledge profiles.json is missing, so it is the
@@ -125,7 +131,7 @@ func TestANozzleTargetForOneToolNamesItFromZero(t *testing.T) {
 func TestTwelveSettersCollapseIntoOneSetValueFrame(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range expectedSetValue {
+	for _, key := range slices.Concat(expectedSetValue, addedSetValue) {
 		form, declared := wireTable[key]
 
 		switch {
@@ -143,7 +149,8 @@ func TestTwelveSettersCollapseIntoOneSetValueFrame(t *testing.T) {
 	}
 
 	for key, form := range wireTable {
-		if form.command != setValueCommand || slices.Contains(expectedSetValue, key) {
+		if form.command != setValueCommand || slices.Contains(expectedSetValue, key) ||
+			slices.Contains(addedSetValue, key) {
 			continue
 		}
 
@@ -159,7 +166,7 @@ func TestNoTwoSettersShareAnArgumentSet(t *testing.T) {
 
 	seen := map[string]connectorapi.Capability{}
 
-	for _, key := range expectedSetValue {
+	for _, key := range slices.Concat(expectedSetValue, addedSetValue) {
 		names := slices.Sorted(maps.Keys(wireTable[key].args))
 		signature := strings.Join(names, ",")
 

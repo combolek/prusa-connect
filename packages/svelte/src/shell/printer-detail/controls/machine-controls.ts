@@ -26,6 +26,7 @@ export const VERBS = {
   beep: 'core.command.beep',
   cancelPrinterReady: 'core.command.cancel_printer_ready',
   chamberFan: 'core.command.set_chamber_fan_target',
+  chamberFiltrationFan: 'core.command.set_chamber_filtration_fan_target',
   chamberLight: 'core.command.set_chamber_led_intensity',
   chamberTemp: 'core.command.set_chamber_target_temp',
   disableSteppers: 'core.command.disable_steppers',

@@ -38,14 +38,14 @@ Every hop names its file, and the two share a middle: the
      |    emitted sorted, and each value is passed through as the printer
      |    encoded it: re-encoding a number here would change it
      v
- [4] Session.report                  internal/connector/xbuddy/session.go:802
+ [4] Session.report                  internal/connector/xbuddy/session.go:816
      |    a bounded inbox. It never blocks: it drops the oldest and counts
      |    it, because a patch that waited for the host would also hold up
      |    the event carrying a command's result. A dialog path is the
      |    exception and holds a slot the backlog cannot evict, because no
      |    later frame repeats what a dialog said
      v
- [5] Session.patchPump, State()      internal/connector/xbuddy/session.go:777
+ [5] Session.patchPump, State()      internal/connector/xbuddy/session.go:791
      |    the only writer to the channel, and the only thing that closes it
      v
  [6] devices.pump                                internal/app/devices.go:436
@@ -243,13 +243,13 @@ meaning on the wire that nothing produces.
      |    here never reaches the driver
      v
  [5] xbuddy.Session.Do
-                                      internal/connector/xbuddy/session.go:417
+                                      internal/connector/xbuddy/session.go:421
      |    builds the frame, puts it on the queue, waits for the event that
      |    carries its id. A command offered while the printer is away waits
      |    for it rather than failing: the caller's context bounds the wait
      v
  [6] Session.pump -> deliver
-                                      internal/connector/xbuddy/session.go:654
+                                      internal/connector/xbuddy/session.go:668
      |    waitLink blocks until a connection is live, then writes. A write
      |    that fails means the frame never reached the printer, so the next
      |    connection gets it
@@ -272,7 +272,7 @@ meaning on the wire that nothing produces.
      |    answers a command second, because the two are independent
      v
  [9] Session.answer -> call.settle
-                                      internal/connector/xbuddy/session.go:732
+                                      internal/connector/xbuddy/session.go:746
      |    the waiting Do returns. A printer that answers the same id twice, or
      |    answers after the caller gave up, changes nothing
      v

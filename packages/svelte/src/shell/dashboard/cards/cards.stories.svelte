@@ -73,6 +73,21 @@
         '/chamber/fan_2_rpm': 3080,
       },
     },
+    // A CORE One with the official filter shows its filtration fan in place of
+    // the two cooling fans, which stand still.
+    {
+      ...printing('filtered', 'CORE One filtered', 40, 95),
+      state: {
+        ...coreOne.state,
+        '/temperature/chamber': 67,
+        '/temperature/chamber_target': 67,
+        '/tools/0/print_fan_rpm': 676,
+        '/tools/0/heatbreak_fan_rpm': 8389,
+        '/chamber/fan_1_rpm': 0,
+        '/chamber/fan_2_rpm': 0,
+        '/chamber/filtration_fan_rpm': 2350,
+      },
+    },
     // An XL with its enclosure on reports the filtration fan.
     {
       ...xl,
@@ -128,6 +143,15 @@
     tile={PrinterTile}
     type="printer"
     config={{ device: 'core' }}
+  />
+</Story>
+
+<Story name="Printer With The Official Filter" asChild>
+  <TileStory
+    context={fleet}
+    tile={PrinterTile}
+    type="printer"
+    config={{ device: 'filtered' }}
   />
 </Story>
 
