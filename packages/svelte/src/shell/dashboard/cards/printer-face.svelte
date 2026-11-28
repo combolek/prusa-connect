@@ -87,11 +87,13 @@
   const FAN_BOX =
     'flex min-w-0 flex-col items-center gap-0.5 rounded-sm border border-border px-1.5 py-1';
 
-  // A box needs about six rem, so two fit in a row in the narrowest face. The
-  // fans go two to a row until the face has room for all of them in one.
+  // A box with the PWM and the speed, "100% / 8,389 rpm", needs about eight
+  // rem. The fans go two to a row until the face has room for all of them in
+  // one. In a box narrower than its text, the text breaks after the slash
+  // rather than being cut, so the speed stays readable.
   const FAN_COLUMNS: Readonly<Record<number, string>> = {
-    3: '@xs/face:grid-cols-3',
-    4: '@md/face:grid-cols-4',
+    3: '@sm/face:grid-cols-3',
+    4: '@lg/face:grid-cols-4',
   };
 
   // The words of an issue take the tint of how loud it is. Only the two
@@ -104,6 +106,21 @@
   };
 
   const shows = (field: PrinterField): boolean => fields.includes(field);
+
+  // A fan reads as its PWM and its speed, "15% / 700 rpm". Firmware that sends
+  // no PWM gets the speed alone, and a speed that was not sent is a dash.
+  const fanText = (reading: FanReading): string => {
+    const rpm =
+      reading.rpm === undefined
+        ? '\u2014'
+        : t('dashboard.printer.rpm', { rpm: formatNumber(reading.rpm) });
+    if (reading.pwm === undefined) return rpm;
+
+    return t('dashboard.printer.pwmAndRpm', {
+      pwm: formatUnit(reading.pwm, '%', { maximumFractionDigits: 0 }),
+      rpm,
+    });
+  };
 
   const offline = $derived(view.state === 'OFFLINE');
   const stateLabel = $derived(t(PRINTER_STATE_LABEL_KEY[view.state]));
@@ -366,11 +383,8 @@
             >
             <span class="sr-only">{t(FAN_NAME[reading.fan])}</span>
           </dt>
-          <dd class="max-w-full truncate tabular-nums">
-            {#if reading.rpm === undefined}&mdash;{:else}{t(
-                'dashboard.printer.rpm',
-                { rpm: formatNumber(reading.rpm) },
-              )}{/if}
+          <dd class="max-w-full text-center text-balance tabular-nums">
+            {fanText(reading)}
           </dd>
         </div>
       {/each}

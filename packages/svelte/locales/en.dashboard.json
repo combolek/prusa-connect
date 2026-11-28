@@ -167,6 +167,7 @@
   "dashboard.printer.progressLabel": "Progress of {name}",
   "dashboard.printer.remainingHoursCompact": "{hours} h {minutes} min",
   "dashboard.printer.remainingMinutesCompact": "{minutes} min",
+  "dashboard.printer.pwmAndRpm": "{pwm} / {rpm}",
   "dashboard.printer.rpm": "{rpm} rpm",
   "dashboard.printers.more": "+{count} more",
   "dashboard.printers.none": "No printer matches",

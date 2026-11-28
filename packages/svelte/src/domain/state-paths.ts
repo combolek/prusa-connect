@@ -40,6 +40,12 @@ export const CHAMBER_LIGHT_PATH = '/chamber/led_intensity';
 export const CHAMBER_FAN_1_RPM_PATH = '/chamber/fan_1_rpm';
 export const CHAMBER_FAN_2_RPM_PATH = '/chamber/fan_2_rpm';
 /**
+ * How hard the two cooling fans are driven now, as a PWM percentage. Unlike
+ * the target, it holds also while the fans run on their own. Only firmware
+ * that reports the PWM of its fans writes it.
+ */
+export const CHAMBER_FAN_PWM_PATH = '/chamber/fan_pwm';
+/**
  * The fan of the official filter on a CORE One: its speed in revolutions per
  * minute, and its target as a percentage, with -1 while it runs on its own.
  * Only firmware that knows the fan writes them, and only while the official
@@ -48,6 +54,11 @@ export const CHAMBER_FAN_2_RPM_PATH = '/chamber/fan_2_rpm';
  */
 export const CHAMBER_FILTRATION_FAN_RPM_PATH = '/chamber/filtration_fan_rpm';
 export const CHAMBER_FILTRATION_FAN_PATH = '/chamber/filtration_fan_pwm_target';
+/**
+ * How hard the official filter's fan is driven now, as a PWM percentage. Only
+ * firmware that reports the PWM of its fans writes it.
+ */
+export const CHAMBER_FILTRATION_FAN_PWM_PATH = '/chamber/filtration_fan_pwm';
 /**
  * The speed of the filtration fan of an XL enclosure, in revolutions per
  * minute. The driver writes it only while the enclosure is on, and removes it
@@ -249,19 +260,38 @@ export const printFanPath = (head: number): string =>
 export const heatbreakFanPath = (head: number): string =>
   toolPath(String(head), 'heatbreak_fan_rpm');
 
+/**
+ * How hard one head's print fan is driven now, as a PWM percentage. Only
+ * firmware that reports the PWM of its fans writes it.
+ */
+export const printFanPwmPath = (head: number): string =>
+  toolPath(String(head), 'print_fan_pwm');
+
+/** How hard one head's heatbreak fan is driven now, as a PWM percentage. */
+export const heatbreakFanPwmPath = (head: number): string =>
+  toolPath(String(head), 'heatbreak_fan_pwm');
+
 /** Every fan of a printer that reports a speed. */
 export type Fan = 'print' | 'hotend' | 'chamber1' | 'chamber2' | 'filtration';
 
-/** One fan and its speed in revolutions per minute, undefined when not sent. */
+/**
+ * One fan, its speed in revolutions per minute and its PWM as a percentage.
+ * Each is undefined when the printer did not send it. Released firmware sends
+ * no PWM.
+ */
 export interface FanReading {
   readonly fan: Fan;
   readonly rpm: number | undefined;
+  readonly pwm: number | undefined;
 }
 
 const FAN_PATH =
-  /^(?:\/tools\/(?:0|[1-9]\d*)\/(?:print|heatbreak)_fan_rpm|\/chamber\/(?:fan_[12]|filtration_fan)_rpm|\/enclosure\/fan_rpm)$/;
+  /^(?:\/tools\/(?:0|[1-9]\d*)\/(?:print|heatbreak)_fan_(?:rpm|pwm)|\/chamber\/(?:(?:fan_[12]|filtration_fan)_rpm|(?:filtration_)?fan_pwm)|\/enclosure\/fan_rpm)$/;
 
-/** True for a path that holds the speed of a fan. */
+/**
+ * True for a path that holds the speed or the PWM of a fan. A fan target is
+ * not one: it says what was asked for, not how the fan runs.
+ */
 export const isFanPath = (path: string): boolean => FAN_PATH.test(path);
 
 const NOZZLE_TEMPERATURE_PATH =
@@ -284,35 +314,60 @@ export const isTemperaturePath = (path: string): boolean =>
 /**
  * The fans of a printer, in the order a card draws them. The two fans of a
  * head are those of `head`, and they are always listed, because every head
- * has them. A speed that was not sent is undefined. The chamber fans and the
- * filtration fan are listed only when the printer reports them, so a printer
- * with no chamber and no enclosure shows no box for them.
+ * has them. A speed or a PWM that was not sent is undefined. The chamber fans
+ * and the filtration fan are listed only when the printer reports their
+ * speed, so a printer with no chamber and no enclosure shows no box for them.
  *
  * A CORE One with the official filter lists its filtration fan in place of the
  * two cooling fans, because that fan cools the chamber then. An XL lists the
- * filtration fan of its enclosure.
+ * filtration fan of its enclosure, which reports no PWM. The two cooling fans
+ * of a CORE One share one PWM.
  */
 export const fansOf = (
-  rpmAt: (path: string) => number | undefined,
+  valueAt: (path: string) => number | undefined,
   head: number,
 ): FanReading[] => {
-  const fitted = (fan: Fan, path: string): FanReading[] => {
-    const rpm = rpmAt(path);
+  const fitted = (
+    fan: Fan,
+    rpmPath: string,
+    pwmPath: string | undefined,
+  ): FanReading[] => {
+    const rpm = valueAt(rpmPath);
 
-    return rpm === undefined ? [] : [{ fan, rpm }];
+    return rpm === undefined
+      ? []
+      : [
+          {
+            fan,
+            rpm,
+            pwm: pwmPath === undefined ? undefined : valueAt(pwmPath),
+          },
+        ];
   };
 
-  const filter = fitted('filtration', CHAMBER_FILTRATION_FAN_RPM_PATH);
+  const filter = fitted(
+    'filtration',
+    CHAMBER_FILTRATION_FAN_RPM_PATH,
+    CHAMBER_FILTRATION_FAN_PWM_PATH,
+  );
 
   return [
-    { fan: 'print', rpm: rpmAt(printFanPath(head)) },
-    { fan: 'hotend', rpm: rpmAt(heatbreakFanPath(head)) },
+    {
+      fan: 'print',
+      rpm: valueAt(printFanPath(head)),
+      pwm: valueAt(printFanPwmPath(head)),
+    },
+    {
+      fan: 'hotend',
+      rpm: valueAt(heatbreakFanPath(head)),
+      pwm: valueAt(heatbreakFanPwmPath(head)),
+    },
     ...(filter.length > 0
       ? filter
       : [
-          ...fitted('chamber1', CHAMBER_FAN_1_RPM_PATH),
-          ...fitted('chamber2', CHAMBER_FAN_2_RPM_PATH),
-          ...fitted('filtration', FILTRATION_FAN_RPM_PATH),
+          ...fitted('chamber1', CHAMBER_FAN_1_RPM_PATH, CHAMBER_FAN_PWM_PATH),
+          ...fitted('chamber2', CHAMBER_FAN_2_RPM_PATH, CHAMBER_FAN_PWM_PATH),
+          ...fitted('filtration', FILTRATION_FAN_RPM_PATH, undefined),
         ]),
   ];
 };

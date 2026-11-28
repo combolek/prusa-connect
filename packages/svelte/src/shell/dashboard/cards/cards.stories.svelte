@@ -74,7 +74,8 @@
       },
     },
     // A CORE One with the official filter shows its filtration fan in place of
-    // the two cooling fans, which stand still.
+    // the two cooling fans, which stand still. Its firmware also reports how
+    // hard each fan is driven, so each box carries the PWM before the speed.
     {
       ...printing('filtered', 'CORE One filtered', 40, 95),
       state: {
@@ -82,10 +83,14 @@
         '/temperature/chamber': 67,
         '/temperature/chamber_target': 67,
         '/tools/0/print_fan_rpm': 676,
+        '/tools/0/print_fan_pwm': 15,
         '/tools/0/heatbreak_fan_rpm': 8389,
+        '/tools/0/heatbreak_fan_pwm': 100,
         '/chamber/fan_1_rpm': 0,
         '/chamber/fan_2_rpm': 0,
+        '/chamber/fan_pwm': 0,
         '/chamber/filtration_fan_rpm': 2350,
+        '/chamber/filtration_fan_pwm': 40,
       },
     },
     // An XL with its enclosure on reports the filtration fan.

@@ -95,6 +95,42 @@ describe('PrinterTile fans', () => {
     expect(fans()).toEqual(['Print fan 0 rpm', 'Hotend fan 5,200 rpm']);
   });
 
+  // Firmware that reports how hard each fan is driven gets the PWM before the
+  // speed, and the stream moves the two apart.
+  it('shows the PWM of a fan before its speed', async () => {
+    const { context, stream, timers } = pageWith(
+      printer({
+        '/tools/0/print_fan_rpm': 700,
+        '/tools/0/print_fan_pwm': 15,
+        '/tools/0/heatbreak_fan_rpm': 5200,
+        '/chamber/fan_1_rpm': 0,
+        '/chamber/fan_2_rpm': 0,
+        '/chamber/fan_pwm': 0,
+      }),
+    );
+    await show(context);
+    timers.advance(100);
+
+    await expect.element(page.getByText('15% / 700 rpm')).toBeVisible();
+    expect(fans()).toEqual([
+      'Print fan 15% / 700 rpm',
+      'Hotend fan 5,200 rpm',
+      'Chamber fan 1 0% / 0 rpm',
+      'Chamber fan 2 0% / 0 rpm',
+    ]);
+
+    await stream.push(sampled('/chamber/fan_pwm', 40));
+    await stream.push(sampled('/tools/0/heatbreak_fan_pwm', 100));
+
+    await expect.element(page.getByText('100% / 5,200 rpm')).toBeVisible();
+    expect(fans()).toEqual([
+      'Print fan 15% / 700 rpm',
+      'Hotend fan 100% / 5,200 rpm',
+      'Chamber fan 1 40% / 0 rpm',
+      'Chamber fan 2 40% / 0 rpm',
+    ]);
+  });
+
   it('shows a speed it was never sent as a dash', async () => {
     const { context } = pageWith(printer({}));
     await show(context);

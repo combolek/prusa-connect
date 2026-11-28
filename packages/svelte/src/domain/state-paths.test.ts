@@ -370,8 +370,8 @@ describe('fansOf', () => {
   // sent their speeds yet still lists them, as unknown.
   it('always lists the two fans of the head', () => {
     expect(fansOf(reading({}), 0)).toEqual([
-      { fan: 'print', rpm: undefined },
-      { fan: 'hotend', rpm: undefined },
+      { fan: 'print', rpm: undefined, pwm: undefined },
+      { fan: 'hotend', rpm: undefined, pwm: undefined },
     ]);
   });
 
@@ -381,13 +381,14 @@ describe('fansOf', () => {
         '/tools/0/print_fan_rpm': 100,
         '/tools/1/print_fan_rpm': 4200,
         '/tools/1/heatbreak_fan_rpm': 6100,
+        '/tools/1/heatbreak_fan_pwm': 100,
       }),
       1,
     );
 
     expect(fans).toEqual([
-      { fan: 'print', rpm: 4200 },
-      { fan: 'hotend', rpm: 6100 },
+      { fan: 'print', rpm: 4200, pwm: undefined },
+      { fan: 'hotend', rpm: 6100, pwm: 100 },
     ]);
   });
 
@@ -412,11 +413,32 @@ describe('fansOf', () => {
     ]);
   });
 
+  // The two cooling fans of a CORE One run at one PWM, and each box carries it.
+  it('gives both chamber fans the PWM they share', () => {
+    const fans = fansOf(
+      reading({
+        '/chamber/fan_1_rpm': 3200,
+        '/chamber/fan_2_rpm': 3100,
+        '/chamber/fan_pwm': 55,
+      }),
+      0,
+    );
+
+    expect(fans.slice(2)).toEqual([
+      { fan: 'chamber1', rpm: 3200, pwm: 55 },
+      { fan: 'chamber2', rpm: 3100, pwm: 55 },
+    ]);
+  });
+
   // An XL reports its filtration fan only while its enclosure is on.
   it('lists the filtration fan only while the printer reports it', () => {
     const fans = fansOf(reading({ '/enclosure/fan_rpm': 1500 }), 0);
 
-    expect(fans.at(-1)).toEqual({ fan: 'filtration', rpm: 1500 });
+    expect(fans.at(-1)).toEqual({
+      fan: 'filtration',
+      rpm: 1500,
+      pwm: undefined,
+    });
     expect(fansOf(reading({}), 0).map((fan) => fan.fan)).not.toContain(
       'filtration',
     );
@@ -433,14 +455,16 @@ describe('fansOf', () => {
         '/chamber/fan_1_rpm': 0,
         '/chamber/fan_2_rpm': 0,
         '/chamber/filtration_fan_rpm': 2350,
+        '/chamber/filtration_fan_pwm': 40,
+        '/chamber/fan_pwm': 0,
       }),
       0,
     );
 
-    expect(fans.map((fan) => [fan.fan, fan.rpm])).toEqual([
-      ['print', 676],
-      ['hotend', 8389],
-      ['filtration', 2350],
+    expect(fans.map((fan) => [fan.fan, fan.rpm, fan.pwm])).toEqual([
+      ['print', 676, undefined],
+      ['hotend', 8389, undefined],
+      ['filtration', 2350, 40],
     ]);
   });
 
@@ -450,6 +474,10 @@ describe('fansOf', () => {
     expect(isFanPath('/chamber/fan_1_rpm')).toBe(true);
     expect(isFanPath('/enclosure/fan_rpm')).toBe(true);
     expect(isFanPath('/chamber/filtration_fan_rpm')).toBe(true);
+    expect(isFanPath('/tools/0/print_fan_pwm')).toBe(true);
+    expect(isFanPath('/tools/0/heatbreak_fan_pwm')).toBe(true);
+    expect(isFanPath('/chamber/fan_pwm')).toBe(true);
+    expect(isFanPath('/chamber/filtration_fan_pwm')).toBe(true);
     expect(isFanPath('/chamber/filtration_fan_pwm_target')).toBe(false);
     expect(isFanPath('/chamber/fan_pwm_target')).toBe(false);
     expect(isFanPath('/tools/0.1/print_fan_rpm')).toBe(false);
