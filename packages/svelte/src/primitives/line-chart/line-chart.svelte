@@ -40,6 +40,7 @@
     onToggle,
     legendLabel,
     toggleLabels,
+    tall,
     class: className,
   }: LineChartProps = $props();
 
@@ -102,7 +103,10 @@
   <div
     role="img"
     aria-label={label}
-    class="flex h-64 w-full text-xs text-muted-foreground"
+    class={[
+      'flex w-full text-xs text-muted-foreground',
+      tall === true ? 'h-96' : 'h-64',
+    ]}
   >
     {#if plot.main.length > 0}
       <div class="grid flex-none pe-2 pbs-4 pbe-8">

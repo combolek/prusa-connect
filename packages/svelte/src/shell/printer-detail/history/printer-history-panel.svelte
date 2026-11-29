@@ -313,6 +313,7 @@
             {unit}
             endAxis={END_AXIS}
             minStep={minStepOf(unit)}
+            tall
             label={t('printerDetailHistory.chart.heading')}
             legendLabel={t('printerDetailHistory.chart.legend')}
             toggleLabels={{

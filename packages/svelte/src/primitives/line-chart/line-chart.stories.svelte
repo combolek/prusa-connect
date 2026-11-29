@@ -68,6 +68,18 @@
   />
 </Story>
 
+<Story name="Tall" asChild>
+  <LineChart
+    label="Nozzle and bed temperature over the last two hours"
+    unit="°C"
+    tall
+    series={[
+      { id: 'nozzle', label: 'Nozzle', points: nozzle },
+      { id: 'bed', label: 'Bed', points: bed },
+    ]}
+  />
+</Story>
+
 <Story name="End Axis" asChild>
   <LineChart
     label="Nozzle temperature and fan PWM over the last two hours"

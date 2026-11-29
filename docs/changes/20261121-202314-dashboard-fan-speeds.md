@@ -12,6 +12,7 @@
 ### Changed
 - In the chamber controls on a printer's page, Manual now starts at the PWM the fan runs at on Auto, when the printer reports it. Before, it started at the last manual speed, or at full speed, so the fan could change speed at once. A fan that stands still on Auto starts Manual at 0, and the control stays in Manual.
 - In Manual, the chamber fan slider on a printer's page now shows the PWM the fan runs at, when the printer reports it, and follows it as it changes. Before, it showed the target, and the firmware can run a fan faster than its target, such as at its minimum PWM. After a change the slider keeps the new speed until the PWM follows it, for up to 3 seconds.
+- The Measurements chart on a printer's History tab is half as tall again, so lines that lie close together are easier to tell apart. The charts elsewhere keep their height.
 
 ### Fixed
 - The nozzle, bed and chamber temperatures on a dashboard's Printer card now update live. Before, they showed the readings from when the page was opened.

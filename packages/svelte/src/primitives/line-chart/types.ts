@@ -83,5 +83,7 @@ export interface LineChartProps {
   /** What a legend button offers, shown and hidden. */
   readonly toggleLabels?:
     { readonly shown: string; readonly hidden: string } | undefined;
+  /** The plot is half as tall again, for a chart that has a card to itself. */
+  readonly tall?: boolean | undefined;
   readonly class?: string | undefined;
 }
