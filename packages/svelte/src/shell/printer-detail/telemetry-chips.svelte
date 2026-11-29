@@ -1,6 +1,7 @@
 <!-- The readings beside the printer's name. -->
 <script lang="ts">
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
+  import FanIcon from '@lucide/svelte/icons/fan';
   import type { Snippet } from 'svelte';
 
   import {
@@ -22,7 +23,7 @@
     type Device,
     type PreheatPreset,
   } from '../../domain';
-  import { formatUnit, t } from '../../i18n';
+  import { formatNumber, formatUnit, t } from '../../i18n';
   import {
     Badge,
     Button,
@@ -45,6 +46,7 @@
   import {
     BED_MAX_CELSIUS,
     blocked,
+    chamberFanOf,
     chamberMaxCelsius,
     declaresArgument,
     degreeScale,
@@ -56,6 +58,7 @@
     VERBS,
   } from './controls/machine-controls';
   import { toolLabel } from '../printers/tool-label';
+  import ChamberFan from './controls/chamber-fan.svelte';
   import NozzleEditor from './controls/nozzle-editor.svelte';
   import type { CommandPort, TelemetrySource } from './types';
 
@@ -231,6 +234,52 @@
     chamber.settable || chamber.current !== undefined,
   );
 
+  // The fan that cools the chamber: the official filter's fan while the
+  // printer reports it, else the two cooling fans (chamberFanOf). The chip
+  // reads "15% / 700 rpm" and opens the same control as the Chamber section
+  // of Controls. The two cooling fans share one PWM and have a speed each, so
+  // the chip shows the faster one.
+  const chamberFan = $derived(chamberFanOf(number));
+  const chamberFanVerb = $derived(resolve(chamberFan.verb));
+  const chamberFanPwm = $derived(number(chamberFan.pwmPath));
+  const chamberFanRpm = $derived.by(() => {
+    const speeds = chamberFan.rpmPaths
+      .map(number)
+      .filter((rpm) => rpm !== undefined);
+
+    return speeds.length === 0 ? undefined : Math.max(...speeds);
+  });
+  const hasChamberFan = $derived(
+    chamberFanVerb.kind !== 'absent' ||
+      chamberFanPwm !== undefined ||
+      chamberFanRpm !== undefined,
+  );
+  const chamberFanName = $derived(
+    chamberFan.filtered
+      ? t('printerDetail.chip.filtrationFan')
+      : t('printerDetail.chip.chamberFan'),
+  );
+  const chamberFanReason = $derived(groupReason([chamberFanVerb]));
+  const fanTitleId = $props.id();
+
+  // The PWM and the speed. Firmware that sends no PWM gets the speed alone,
+  // and a reading that was not sent is a dash.
+  const chamberFanText = $derived.by(() => {
+    const pwm =
+      chamberFanPwm === undefined
+        ? undefined
+        : formatUnit(chamberFanPwm, '%', { maximumFractionDigits: 0 });
+    const rpm =
+      chamberFanRpm === undefined
+        ? undefined
+        : t('printerDetail.chip.rpm', { rpm: formatNumber(chamberFanRpm) });
+    if (pwm !== undefined && rpm !== undefined) {
+      return t('printerDetail.chip.fanReading', { pwm, rpm });
+    }
+
+    return pwm ?? rpm ?? t('printerDetailControls.noReading');
+  });
+
   // A tool changer whose verb takes no tool can only heat the active head,
   // which is the plain editor.
   const perTool = $derived(declaresArgument(device, VERBS.nozzle, 'tool'));
@@ -260,6 +309,13 @@
 
 {#snippet chamberIcon()}
   <ChamberIcon aria-hidden="true" class="size-3.5" />
+{/snippet}
+
+{#snippet chamberFanReading()}
+  <ChamberIcon aria-hidden="true" class="size-3.5" />
+  <FanIcon aria-hidden="true" class="size-3.5" />
+  <span class="sr-only">{chamberFanName},</span>
+  <span>{chamberFanText}</span>
 {/snippet}
 
 {#snippet toolRow(choice: ValueChoice)}
@@ -488,6 +544,53 @@
           <NozzleIcon aria-hidden="true" />
           {formatUnit(flow, '%')}
         </Badge>
+      </dd>
+    </div>
+  {/if}
+
+  {#if hasChamberFan}
+    <div>
+      <dt class="sr-only">{chamberFanName}</dt>
+      <dd>
+        {#if chamberFanVerb.kind === 'absent'}
+          <Badge variant="outline" size="md" numeric>
+            {@render chamberFanReading()}
+          </Badge>
+        {:else}
+          <Popover>
+            <PopoverTrigger>
+              {#snippet child({ props: trigger })}
+                <Badge variant="outline" size="md" numeric>
+                  {#snippet child({ props: badge })}
+                    <!-- The badge's attributes come last. -->
+                    <!-- eslint-disable-next-line svelte/no-restricted-html-elements -- a Badge child is the documented way to make a pressable badge -->
+                    <button {...trigger} {...badge} type="button">
+                      {@render chamberFanReading()}
+                      <ChevronDownIcon aria-hidden="true" />
+                    </button>
+                  {/snippet}
+                </Badge>
+              {/snippet}
+            </PopoverTrigger>
+            <!-- Wider than the default, so the speed slider has room. -->
+            <PopoverContent class="flex w-80 flex-col gap-3">
+              <PopoverHeader>
+                <PopoverTitle id={fanTitleId}>{chamberFanName}</PopoverTitle>
+                {#if chamberFanReason !== undefined}
+                  <PopoverDescription>{chamberFanReason}</PopoverDescription>
+                {/if}
+              </PopoverHeader>
+              <ChamberFan
+                {resolve}
+                reading={number}
+                {busy}
+                onCommand={commands?.onCommand ?? (() => undefined)}
+                labelledby={fanTitleId}
+                stacked
+              />
+            </PopoverContent>
+          </Popover>
+        {/if}
       </dd>
     </div>
   {/if}

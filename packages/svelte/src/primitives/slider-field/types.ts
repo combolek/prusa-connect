@@ -14,5 +14,10 @@ export interface SliderFieldProps {
   /** What is being set, `Chamber fan speed`. Names the slider and the field. */
   label: string;
   disabled?: boolean;
+  /**
+   * The number goes under the slider rather than beside it, so the slider
+   * takes the whole width. For a narrow surface, such as a popover.
+   */
+  stacked?: boolean;
   class?: ClassValue | undefined;
 }

@@ -1,5 +1,6 @@
 <!--
-  A slider with the number beside it, typed as well as dragged. It sets a value
+  A slider with the number beside it, or under it when stacked, typed as well
+  as dragged. It sets a value
   on the machine, so the slider takes the primary tone.
 -->
 <script lang="ts">
@@ -29,6 +30,7 @@
     unit,
     label,
     disabled,
+    stacked = false,
     class: className,
   }: SliderFieldProps = $props();
 
@@ -59,7 +61,13 @@
   };
 </script>
 
-<div data-slot="slider-field" class={['flex items-center gap-3', className]}>
+<div
+  data-slot="slider-field"
+  class={[
+    stacked ? 'flex flex-col items-end gap-2' : 'flex items-center gap-3',
+    className,
+  ]}
+>
   <Slider
     type="single"
     value={draft}
@@ -75,7 +83,7 @@
     disabled={disabled ?? false}
     aria-label={label}
     tone="primary"
-    class="min-w-24 flex-1"
+    class={stacked ? 'w-full' : 'min-w-24 flex-1'}
   />
   <!-- `inputmode="numeric"` and `type="number"`. -->
   <div class="flex shrink-0 items-center gap-1">

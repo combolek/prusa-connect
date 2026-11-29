@@ -6,6 +6,7 @@
 - A printer whose firmware reports how hard its fans are driven now has that PWM, in percent, beside each fan speed. It is at /tools/<id>/print_fan_pwm and /tools/<id>/heatbreak_fan_pwm, and on a CORE One also at /chamber/fan_pwm and /chamber/filtration_fan_pwm. Each tool of the device record carries print_fan_pwm and heatbreak_fan_pwm. Unlike a fan target, the PWM is also known while a fan runs on its own.
 - [sdk] connectorapi names the PWM of a head's two fans: the tool members PrintFanPWM and HeatbreakFanPWM, and the fields of the same names on Tool. A driver writes them in percent, from 0 to 100.
 - Each fan on a dashboard's Printer card shows its PWM before its speed, such as 15% / 700 rpm, when the printer reports it. A box too narrow for both breaks the line after the slash.
+- The readings at the top of a printer's page now end with the fan that cools the chamber, such as 30% / 1,298 rpm. It opens the same Off, Auto and Manual control as the chamber controls of the page. On a CORE One with the official filter it is the filtration fan, and otherwise it is the two chamber fans, with the speed of the faster one.
 
 ### Changed
 - In the chamber controls on a printer's page, Manual now starts at the PWM the fan runs at on Auto, when the printer reports it. Before, it started at the last manual speed, or at full speed, so the fan could change speed at once. A fan that stands still on Auto starts Manual at 0, and the control stays in Manual.

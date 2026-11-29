@@ -1,9 +1,13 @@
 {
   "printerDetail.chip.bed": "Bed",
   "printerDetail.chip.chamber": "Chamber",
+  "printerDetail.chip.chamberFan": "Chamber fan",
+  "printerDetail.chip.fanReading": "{pwm} / {rpm}",
+  "printerDetail.chip.filtrationFan": "Filtration fan",
   "printerDetail.chip.flow": "Flow",
   "printerDetail.chip.material": "Material",
   "printerDetail.chip.nozzle": "Nozzle",
+  "printerDetail.chip.rpm": "{rpm} rpm",
   "printerDetail.chip.speed": "Speed",
   "printerDetail.chip.tool": "Active tool",
   "printerDetail.chip.toolActive": "Active",

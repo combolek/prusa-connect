@@ -507,6 +507,128 @@ describe('TelemetryChips', () => {
     });
   });
 
+  describe('the chamber fan', () => {
+    /** A CORE One with the official filter, its fan in manual mode. */
+    const filtered = {
+      ...heating,
+      model: 'CoreOne',
+      capabilities: [
+        ...heating.capabilities,
+        'core.command.set_chamber_filtration_fan_target',
+      ],
+      state: {
+        ...heating.state,
+        '/chamber/fan_pwm_target': -1,
+        '/chamber/fan_pwm': 0,
+        '/chamber/filtration_fan_pwm_target': 40,
+        '/chamber/filtration_fan_pwm': 62,
+        '/chamber/filtration_fan_rpm': 2350,
+      },
+    };
+
+    const filtrationChip = () =>
+      page.getByRole('button', { name: 'Filtration fan, 62% / 2,350 rpm' });
+
+    // The chip opens the same control as the Chamber section of Controls.
+    it("reads and sets the official filter's fan", async () => {
+      const onCommand = vi.fn();
+      await render(TelemetryChips, {
+        props: { telemetry: silent, device: filtered, commands: { onCommand } },
+      });
+
+      await filtrationChip().click();
+      const surface = await openSurface();
+
+      await expect
+        .element(surface.getByText('Filtration fan', { exact: true }))
+        .toBeVisible();
+      await expect
+        .element(surface.getByRole('radio', { name: 'Manual' }))
+        .toBeChecked();
+      // The slider shows the PWM the fan runs at, not its target.
+      await expect
+        .element(surface.getByRole('slider', { name: 'Filtration fan speed' }))
+        .toHaveAttribute('aria-valuenow', '62');
+
+      await surface.getByRole('radio', { name: 'Auto' }).click();
+
+      expect(onCommand).toHaveBeenLastCalledWith(
+        'core.command.set_chamber_filtration_fan_target',
+        { 'chamber.filtration_fan_pwm_target': '-1' },
+      );
+
+      await surface.getByRole('radio', { name: 'Off' }).click();
+
+      expect(onCommand).toHaveBeenLastCalledWith(
+        'core.command.set_chamber_filtration_fan_target',
+        { 'chamber.filtration_fan_pwm_target': '0' },
+      );
+    });
+
+    // Without the filter the two cooling fans share one PWM and report a
+    // speed each, and the chip shows the faster one.
+    it('reads the cooling fans of a chamber without the filter', async () => {
+      const { container } = await render(TelemetryChips, {
+        props: {
+          telemetry: silent,
+          device: {
+            ...heating,
+            model: 'CoreOne',
+            state: {
+              ...heating.state,
+              '/chamber/fan_pwm_target': -1,
+              '/chamber/fan_pwm': 30,
+              '/chamber/fan_1_rpm': 1200,
+              '/chamber/fan_2_rpm': 1250,
+            },
+          },
+          commands: { onCommand: vi.fn() },
+        },
+      });
+
+      expect(container.textContent).toContain('30% / 1,250 rpm');
+      // The printer offers no fan verb, so the chip is a reading.
+      expect(container.querySelectorAll('button')).toHaveLength(2);
+    });
+
+    // Released firmware sends the speed of a fan and not its PWM.
+    it('shows the speed alone without a PWM', async () => {
+      const { container } = await render(TelemetryChips, {
+        props: {
+          telemetry: silent,
+          device: {
+            ...heating,
+            state: {
+              ...heating.state,
+              '/chamber/fan_pwm_target': -1,
+              '/chamber/fan_1_rpm': 900,
+              '/chamber/fan_2_rpm': 880,
+            },
+          },
+        },
+      });
+
+      expect(container.textContent).toContain('900 rpm');
+      expect(container.textContent).not.toContain('/ 900 rpm');
+    });
+
+    it('has nothing axe objects to while it is open', async () => {
+      const { container } = await render(TelemetryChips, {
+        props: {
+          telemetry: silent,
+          device: filtered,
+          commands: { onCommand: vi.fn() },
+        },
+      });
+
+      await filtrationChip().click();
+      await openSurface();
+
+      await expectNoViolations(container);
+      await expectNoViolations(document.body);
+    });
+  });
+
   it('has nothing axe objects to', async () => {
     const { container } = await render(TelemetryChips, {
       props: { telemetry: silent, device },

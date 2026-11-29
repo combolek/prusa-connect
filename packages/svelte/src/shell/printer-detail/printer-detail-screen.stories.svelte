@@ -108,6 +108,27 @@
         'ASA',
     },
   };
+
+  // A CORE One with the official filter: the chips end with its fan, which
+  // opens the same Off, Auto and Manual control as the Chamber section.
+  const filtered = {
+    ...fakePrinter('p4', 'CORE One #9', 'CORE One', 'IDLE'),
+    capabilities: [
+      'core.command.set_chamber_target_temp',
+      'core.command.set_chamber_target_temp#chamber.target_temp',
+      'core.command.set_chamber_filtration_fan_target',
+    ],
+    state: {
+      '/state': 'IDLE',
+      '/temperature/chamber': 31.2,
+      '/temperature/chamber_target': 0,
+      '/chamber/fan_pwm_target': -1,
+      '/chamber/fan_pwm': 0,
+      '/chamber/filtration_fan_pwm_target': -1,
+      '/chamber/filtration_fan_pwm': 35,
+      '/chamber/filtration_fan_rpm': 1480,
+    },
+  };
 </script>
 
 {#snippet statusPanel()}
@@ -338,6 +359,21 @@
     deviceId={oneHeadWithAFeeder.id}
     device={oneHeadWithAFeeder}
     telemetry={toolTelemetry}
+    {commands}
+    printerCount={1}
+    tab="status"
+    {onTabChange}
+    panels={{ status: statusPanel }}
+    printersHref="/printers"
+  />
+</Story>
+
+<!-- A CORE One with the official filter: the last chip is its fan. -->
+<Story name="A CORE One With The Official Filter" asChild>
+  <PrinterDetailScreen
+    deviceId={filtered.id}
+    device={filtered}
+    {telemetry}
     {commands}
     printerCount={1}
     tab="status"

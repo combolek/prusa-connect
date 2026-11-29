@@ -108,6 +108,26 @@ describe('SliderField', () => {
     await expect.element(track()).toHaveAttribute('aria-valuenow', '100');
   });
 
+  // In a narrow surface the slider takes the whole width, and the number
+  // goes under it.
+  it('puts the number under a stacked slider', async () => {
+    await render(SliderField, {
+      props: {
+        value: 100,
+        onCommit: vi.fn(),
+        min: 50,
+        max: 200,
+        unit: '%',
+        label: 'Speed override',
+        stacked: true,
+      },
+    });
+
+    const slider = track().element().getBoundingClientRect();
+    const number = field().element().getBoundingClientRect();
+    expect(number.top).toBeGreaterThanOrEqual(slider.bottom);
+  });
+
   it('blocks both controls when the value cannot be set', async () => {
     const onCommit = vi.fn();
     await render(SliderField, {

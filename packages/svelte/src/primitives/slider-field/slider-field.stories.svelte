@@ -35,3 +35,18 @@
 </Story>
 
 <Story name="Disabled" args={{ disabled: true, value: 95 }} />
+
+<!-- For a narrow surface: the number goes under the slider. -->
+<Story name="Stacked" asChild>
+  <div class="w-64">
+    <SliderField
+      value={100}
+      min={50}
+      max={200}
+      unit="%"
+      label="Speed override"
+      onCommit={() => undefined}
+      stacked
+    />
+  </div>
+</Story>

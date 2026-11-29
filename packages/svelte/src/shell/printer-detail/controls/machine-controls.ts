@@ -1,5 +1,12 @@
 // What the sections of the Controls panel share.
 import {
+  CHAMBER_FAN_1_RPM_PATH,
+  CHAMBER_FAN_2_RPM_PATH,
+  CHAMBER_FAN_PATH,
+  CHAMBER_FAN_PWM_PATH,
+  CHAMBER_FILTRATION_FAN_PATH,
+  CHAMBER_FILTRATION_FAN_PWM_PATH,
+  CHAMBER_FILTRATION_FAN_RPM_PATH,
   numberAt,
   PRINTER_STATE_LABEL_KEY,
   printerStateOf,
@@ -128,6 +135,48 @@ export const hostnameProblem = (name: string): string | undefined => {
 export const FAN_AUTOMATIC = -1;
 export const FAN_OFF = 0;
 export const PERCENT_MAX = 100;
+
+/**
+ * The fan that cools the chamber, and where its readings and its target are.
+ *
+ * A CORE One with the official filter cools the chamber with the filter's fan,
+ * and only that fan holds the air under the chamber target. Its two cooling
+ * fans then stand still on Auto. So while the printer reports the filtration
+ * fan's target, the chamber's fan is that fan. Otherwise it is the two cooling
+ * fans, which share one target and one PWM and have a speed each.
+ */
+export interface ChamberFan {
+  /** True for the official filter's fan, false for the two cooling fans. */
+  readonly filtered: boolean;
+  readonly verb: string;
+  /** What the verb calls the target on the wire. */
+  readonly argument: string;
+  readonly targetPath: string;
+  readonly pwmPath: string;
+  /** The speed of each fan, in revolutions per minute. */
+  readonly rpmPaths: readonly string[];
+}
+
+export const chamberFanOf = (
+  reading: (path: string) => number | undefined,
+): ChamberFan =>
+  reading(CHAMBER_FILTRATION_FAN_PATH) === undefined
+    ? {
+        filtered: false,
+        verb: VERBS.chamberFan,
+        argument: 'chamber.fan_pwm_target',
+        targetPath: CHAMBER_FAN_PATH,
+        pwmPath: CHAMBER_FAN_PWM_PATH,
+        rpmPaths: [CHAMBER_FAN_1_RPM_PATH, CHAMBER_FAN_2_RPM_PATH],
+      }
+    : {
+        filtered: true,
+        verb: VERBS.chamberFiltrationFan,
+        argument: 'chamber.filtration_fan_pwm_target',
+        targetPath: CHAMBER_FILTRATION_FAN_PATH,
+        pwmPath: CHAMBER_FILTRATION_FAN_PWM_PATH,
+        rpmPaths: [CHAMBER_FILTRATION_FAN_RPM_PATH],
+      };
 
 /** How far a speed or flow override may be nudged. */
 export const TUNING_MIN_PERCENT = 50;
