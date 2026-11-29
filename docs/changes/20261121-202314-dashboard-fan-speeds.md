@@ -9,3 +9,4 @@
 
 ### Fixed
 - The nozzle, bed and chamber temperatures on a dashboard's Printer card now update live. Before, they showed the readings from when the page was opened.
+- The sliders on a printer's page, such as the chamber fan, the chamber light and the print speed, now show the value the printer reports after a change. Before, when the printer reported the value the slider had before the change, the slider showed the changed value again.

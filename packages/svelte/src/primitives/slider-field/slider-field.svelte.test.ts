@@ -83,6 +83,31 @@ describe('SliderField', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  // A draft made against 100 stays gone when the machine later reports 100
+  // again, so the field shows what the machine runs.
+  it('keeps the draft gone when the value it was made against comes back', async () => {
+    const onCommit = vi.fn();
+    const { rerender } = await render(SliderField, {
+      props: {
+        value: 100,
+        onCommit,
+        min: 50,
+        max: 200,
+        unit: '%',
+        label: 'Speed override',
+      },
+    });
+
+    await field().fill('150');
+    await userEvent.keyboard('{Enter}');
+    expect(onCommit).toHaveBeenLastCalledWith(150);
+    await rerender({ value: 150 });
+    await rerender({ value: 100 });
+
+    await expect.element(field()).toHaveValue(100);
+    await expect.element(track()).toHaveAttribute('aria-valuenow', '100');
+  });
+
   it('blocks both controls when the value cannot be set', async () => {
     const onCommit = vi.fn();
     await render(SliderField, {

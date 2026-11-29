@@ -7,9 +7,14 @@
   import Slider from '../slider/slider.svelte';
   import type { SliderFieldProps } from './types';
 
-  /** A value being worked on, and the reported value it was made against. */
+  /** One value the caller handed in. Each new value is a new object. */
+  interface Reading {
+    value: number;
+  }
+
+  /** A value being worked on, and the reading it was made against. */
   interface Draft {
-    since: number;
+    since: Reading;
     value: number;
     /** What stands in the field, once it says something the draft does not. */
     typed: string | null;
@@ -29,9 +34,12 @@
 
   const clamp = (next: number): number => Math.min(max, Math.max(min, next));
 
-  let edit = $state<Draft | undefined>();
-  // A fresh reading ends the draft.
-  const current = $derived(edit?.since === value ? edit : undefined);
+  // A fresh reading ends the draft, also one equal to the value the draft was
+  // made against, so the slider never shows an old draft over a reading.
+  const reading = $derived<Reading>({ value });
+  // Raw, so the draft holds the reading itself rather than a proxy of it.
+  let edit = $state.raw<Draft | undefined>();
+  const current = $derived(edit?.since === reading ? edit : undefined);
   const draft = $derived(current?.value ?? value);
   const text = $derived(current?.typed ?? String(draft));
 
@@ -46,7 +54,7 @@
             (min + Math.round((parsed - min) / step) * step).toPrecision(12),
           );
     const next = Number.isFinite(snapped) ? clamp(snapped) : value;
-    edit = { since: value, value: next, typed: null };
+    edit = { since: reading, value: next, typed: null };
     if (next !== value) onCommit(next);
   };
 </script>
@@ -56,7 +64,7 @@
     type="single"
     value={draft}
     onValueChange={(next: number) => {
-      edit = { since: value, value: next, typed: null };
+      edit = { since: reading, value: next, typed: null };
     }}
     onValueCommit={(next: number) => {
       onCommit(next);
@@ -83,7 +91,7 @@
         aria-label={`${label}, ${unit}`}
         oninput={(event: Event & { currentTarget: HTMLInputElement }) => {
           edit = {
-            since: value,
+            since: reading,
             value: draft,
             typed: event.currentTarget.value,
           };
