@@ -89,6 +89,25 @@
   />
 </Story>
 
+<Story name="Filtration Fan PWM" asChild>
+  <PrinterHistoryPanel
+    facts={factsOf()}
+    samples={samplesOf({
+      series: {
+        '/tools/0/nozzle_temp': points(215),
+        '/temperature/bed': points(60),
+        '/chamber/filtration_fan_pwm': points(40),
+      },
+    })}
+    drawn={[
+      '/tools/0/nozzle_temp',
+      '/temperature/bed',
+      '/chamber/filtration_fan_pwm',
+    ]}
+    {span}
+  />
+</Story>
+
 <Story name="More Events Wait" asChild>
   <PrinterHistoryPanel
     facts={factsOf({ more: true })}

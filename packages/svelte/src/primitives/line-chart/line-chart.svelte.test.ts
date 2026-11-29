@@ -298,6 +298,125 @@ describe('LineChart for a screen reader', () => {
   });
 });
 
+describe('LineChart end axis', () => {
+  const END_AXIS = { unit: '%', low: 0, high: 100, step: 10 };
+  const pwm = points.map((point) => ({ ...point, value: 40 }));
+  const percent = (value: number): string =>
+    formatUnit(value, '%', { maximumFractionDigits: 1 });
+
+  it('labels its whole range every step while a line on it is turned on', async () => {
+    const { container } = await render(LineChart, {
+      props: {
+        label: 'Temperatures and fan',
+        unit: '°C',
+        endAxis: END_AXIS,
+        series: [
+          { id: 'nozzle', label: 'Nozzle', points },
+          { id: 'fan', label: 'Fan', unit: '%', axis: 'end', points: pwm },
+        ],
+      },
+    });
+
+    expect(texts(container, 'line-chart-end-value')).toEqual(
+      [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(percent),
+    );
+    expect(
+      container.querySelector('[data-slot="line-chart-end-axis"]'),
+    ).not.toBeNull();
+  });
+
+  // The grid belongs to the main axis, so a reader does not read a
+  // temperature off a line drawn for a percentage.
+  it('draws no grid line of its own', async () => {
+    const props = {
+      label: 'Temperatures and fan',
+      unit: '°C',
+      series: [{ id: 'nozzle', label: 'Nozzle', points }],
+    };
+    const without = await render(LineChart, { props });
+    const grid = without.container.querySelectorAll('svg > line').length;
+    await without.unmount();
+
+    const { container } = await render(LineChart, {
+      props: {
+        ...props,
+        endAxis: END_AXIS,
+        series: [
+          ...props.series,
+          { id: 'fan', label: 'Fan', axis: 'end' as const, points: pwm },
+        ],
+      },
+    });
+
+    // One more line: the axis line along the end edge.
+    expect(container.querySelectorAll('svg > line')).toHaveLength(grid + 1);
+  });
+
+  it('is left out while every line on it is turned off', async () => {
+    const { container } = await render(LineChart, {
+      props: {
+        label: 'Temperatures and fan',
+        unit: '°C',
+        endAxis: END_AXIS,
+        series: [
+          { id: 'nozzle', label: 'Nozzle', points },
+          { id: 'fan', label: 'Fan', axis: 'end', hidden: true, points: pwm },
+        ],
+      },
+    });
+
+    expect(texts(container, 'line-chart-end-value')).toEqual([]);
+    expect(
+      container.querySelector('[data-slot="line-chart-end-axis"]'),
+    ).toBeNull();
+  });
+
+  // A PWM of 40 % on the main axis would stretch a 200 °C scale to 40.
+  it('leaves the main axis to the lines measured on it', async () => {
+    const { container } = await render(LineChart, {
+      props: {
+        label: 'Temperatures and fan',
+        unit: '°C',
+        endAxis: END_AXIS,
+        series: [
+          { id: 'nozzle', label: 'Nozzle', points },
+          { id: 'fan', label: 'Fan', axis: 'end', points: pwm },
+        ],
+      },
+    });
+
+    const lowest = Math.min(
+      ...texts(container, 'line-chart-value').map((text) =>
+        Number.parseFloat(text.replace(/[^\d.]/g, '')),
+      ),
+    );
+    expect(lowest).toBeGreaterThanOrEqual(190);
+  });
+
+  it('draws a line on it at its share of the end range', async () => {
+    const { container } = await render(LineChart, {
+      props: {
+        label: 'Fan',
+        unit: '°C',
+        endAxis: END_AXIS,
+        series: [
+          { id: 'nozzle', label: 'Nozzle', points },
+          { id: 'fan', label: 'Fan', axis: 'end', points: pwm },
+        ],
+      },
+    });
+
+    const plot = container.querySelector('svg')?.getBoundingClientRect();
+    const line = container
+      .querySelectorAll('path[data-slot="line-chart-series"]')[1]
+      ?.getBoundingClientRect();
+    expect(plot).toBeDefined();
+    expect(line).toBeDefined();
+    const at = (plot?.top ?? 0) + (plot?.height ?? 0) * 0.6;
+    expect(Math.abs((line?.top ?? 0) - at)).toBeLessThanOrEqual(1.5);
+  });
+});
+
 describe('LineChart axes', () => {
   afterEach(() => {
     locale.set('en');

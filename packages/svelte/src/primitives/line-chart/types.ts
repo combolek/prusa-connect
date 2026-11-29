@@ -9,6 +9,19 @@ export interface ChartSeries {
   readonly hidden?: boolean;
   /** The unit of this line's values, where it differs from the chart's. */
   readonly unit?: string | undefined;
+  /**
+   * `end` measures this line against the chart's `endAxis` rather than its
+   * main value axis. A chart with no `endAxis` measures it on the main one.
+   */
+  readonly axis?: 'end' | undefined;
+}
+
+/** A value axis with a fixed range, labelled at every `step` from `low` to `high`. */
+export interface ChartAxis {
+  readonly unit: string;
+  readonly low: number;
+  readonly high: number;
+  readonly step: number;
 }
 
 /** A horizontal reference line, such as a limit the readings should stay under. */
@@ -42,6 +55,14 @@ export interface LineChartProps {
    * the axis and not stretched to its full height.
    */
   readonly minStep?: number | undefined;
+  /**
+   * A second value axis at the end side of the plot, for the lines whose
+   * `axis` is `end`. Its range is fixed, so it does not move with the main
+   * axis. It is drawn only while one of those lines is turned on. It has a
+   * tick and a label at each step and no grid line across the plot, because
+   * the grid belongs to the main axis alone.
+   */
+  readonly endAxis?: ChartAxis | undefined;
   /** The value axis reaches zero, so a small change is not drawn as a large one. */
   readonly zeroBaseline?: boolean | undefined;
   /** Drawn dashed across the plot; the value axis reaches it. */

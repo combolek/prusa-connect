@@ -70,6 +70,29 @@ export const valueScale = (
   };
 };
 
+/**
+ * An axis that spans `low` to `high` whatever the values, with a tick at every
+ * `step`. A step that does not reach `high` evenly ends at `high` anyway, so
+ * the axis covers its whole range.
+ */
+export const fixedScale = (
+  low: number,
+  high: number,
+  step: number,
+): ValueScale => {
+  if (!(high > low) || !(step > 0)) {
+    return { low: 0, high: 1, ticks: [0, 1] };
+  }
+
+  const ticks: number[] = [];
+  for (let index = 0; tidy(low + index * step) < high; index += 1) {
+    ticks.push(tidy(low + index * step));
+  }
+  ticks.push(high);
+
+  return { low, high, ticks };
+};
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;

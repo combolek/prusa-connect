@@ -2,9 +2,10 @@
 // apart from the markup so a test can check it.
 import { formatDate, formatNumber, formatUnit, t } from '../../i18n';
 import type { TelemetryPoint } from '../../domain';
-import { valueScale, type TimeTick } from './scale';
+import { fixedScale, valueScale, type TimeTick } from './scale';
 import { segmentsOf } from './segments';
 import type {
+  ChartAxis,
   ChartMarker,
   ChartRegion,
   ChartSeries,
@@ -57,6 +58,7 @@ export const valueText = (
 export interface PlotInput {
   readonly drawn: readonly ChartSeries[];
   readonly unit: string | undefined;
+  readonly endAxis?: ChartAxis | undefined;
   readonly minStep: number | undefined;
   readonly zeroBaseline?: boolean | undefined;
   readonly threshold: ChartThreshold | undefined;
@@ -79,19 +81,33 @@ const nearestReading = (
       undefined,
     );
 
+/** True for a line measured against the end axis, where the chart has one. */
+export const onEndAxis = (
+  one: ChartSeries,
+  endAxis: ChartAxis | undefined,
+): boolean => endAxis !== undefined && one.axis === 'end';
+
 export const plotOf = (input: PlotInput) => {
-  const { drawn, unit, threshold, regions } = input;
+  const { drawn, unit, endAxis, threshold, regions } = input;
+
+  // The lines on the end axis have a range of their own, so they leave the
+  // main axis to the others.
+  const main = drawn.filter((one) => !onEndAxis(one, endAxis));
 
   const yScale = valueScale(
     Math.min(
-      ...drawn.map(lowestOf),
+      ...main.map(lowestOf),
       threshold?.value ?? Infinity,
       input.zeroBaseline ? 0 : Infinity,
     ),
-    Math.max(...drawn.map(highestOf), threshold?.value ?? -Infinity),
+    Math.max(...main.map(highestOf), threshold?.value ?? -Infinity),
     undefined,
     input.minStep,
   );
+  const endScale =
+    endAxis === undefined
+      ? undefined
+      : fixedScale(endAxis.low, endAxis.high, endAxis.step);
 
   // The time axis spans the window the caller asked for, or else the points.
   let xRange: readonly [number, number] = input.xDomain ?? [
@@ -117,6 +133,12 @@ export const plotOf = (input: PlotInput) => {
   // Measured from the top, because SVG and CSS both count downward.
   const yAt = (value: number): number =>
     (yScale.high - value) / (yScale.high - yScale.low);
+  const endAt = (value: number): number =>
+    endScale === undefined
+      ? yAt(value)
+      : (endScale.high - value) / (endScale.high - endScale.low);
+  const yOf = (one: ChartSeries): ((value: number) => number) =>
+    onEndAxis(one, endAxis) ? endAt : yAt;
 
   const coordinate = (share: number): number =>
     Math.round(share * BOX * 10) / 10;
@@ -136,6 +158,7 @@ export const plotOf = (input: PlotInput) => {
   // A run of one point has no line to draw and is drawn as a dot.
   const lines = drawn.map((one) => {
     const runs = segmentsOf(one.points, breaks);
+    const y = yOf(one);
 
     return {
       id: one.id,
@@ -145,12 +168,14 @@ export const plotOf = (input: PlotInput) => {
           run
             .map(
               (point, index) =>
-                `${index === 0 ? 'M' : 'L'}${String(coordinate(xAt(point.at)))},${String(coordinate(yAt(point.value)))}`,
+                `${index === 0 ? 'M' : 'L'}${String(coordinate(xAt(point.at)))},${String(coordinate(y(point.value)))}`,
             )
             .join(''),
         )
         .join(''),
-      dots: runs.flatMap((run) => (run.length === 1 ? run : [])),
+      dots: runs
+        .flatMap((run) => (run.length === 1 ? run : []))
+        .map((point) => ({ x: xAt(point.at), y: y(point.value) })),
     };
   });
 
@@ -161,11 +186,20 @@ export const plotOf = (input: PlotInput) => {
     return { left: from, width: to - from };
   });
 
-  // Each marker sits on the first drawn line, at the reading nearest its instant.
-  const flags = markers.map((one) => ({
-    at: one.at,
-    nearest: nearestReading(drawn[0], one.at),
-  }));
+  // Each marker sits on the first drawn line, at the reading nearest its
+  // instant, measured on that line's own axis.
+  const first = drawn[0];
+  const flags = markers.map((one) => {
+    const nearest = nearestReading(first, one.at);
+
+    return {
+      at: one.at,
+      nearest:
+        nearest === undefined || first === undefined
+          ? undefined
+          : { x: xAt(nearest.at), y: yOf(first)(nearest.value) },
+    };
+  });
 
   // What a reader who cannot see the chart is told of what is drawn on it.
   const extras = [
@@ -192,5 +226,17 @@ export const plotOf = (input: PlotInput) => {
     ),
   ];
 
-  return { yScale, xRange, xAt, yAt, lines, bands, flags, extras };
+  return {
+    main,
+    yScale,
+    endScale,
+    endAt,
+    xRange,
+    xAt,
+    yAt,
+    lines,
+    bands,
+    flags,
+    extras,
+  };
 };

@@ -379,6 +379,153 @@ describe('PrinterHistoryPanel', () => {
     expect(chosen).toEqual(['/axis/x']);
   });
 
+  // The filtration fan's PWM has an axis of its own at the end side, so it is
+  // drawn beside a temperature rather than in place of it.
+  it('adds the filtration fan PWM beside the temperatures drawn', async () => {
+    let chosen: readonly string[] = [];
+
+    const { getByRole } = await render(PrinterHistoryPanel, {
+      props: {
+        facts: nothing,
+        samples: {
+          ...noSeries,
+          series: {
+            '/tools/0/nozzle_temp': points,
+            '/chamber/filtration_fan_pwm': points,
+          },
+        },
+        drawn: ['/tools/0/nozzle_temp'],
+        onDrawnChange: (next: readonly string[]) => {
+          chosen = next;
+        },
+      },
+    });
+
+    await getByRole('button', { name: 'Filtration fan PWM' }).click();
+
+    expect(chosen).toEqual([
+      '/tools/0/nozzle_temp',
+      '/chamber/filtration_fan_pwm',
+    ]);
+  });
+
+  it('keeps the filtration fan PWM where a reading in another unit takes the main axis', async () => {
+    let chosen: readonly string[] = [];
+
+    const { getByRole } = await render(PrinterHistoryPanel, {
+      props: {
+        facts: nothing,
+        samples: {
+          ...noSeries,
+          series: {
+            '/tools/0/nozzle_temp': points,
+            '/chamber/filtration_fan_pwm': points,
+            '/axis/x': points,
+          },
+        },
+        drawn: ['/tools/0/nozzle_temp', '/chamber/filtration_fan_pwm'],
+        onDrawnChange: (next: readonly string[]) => {
+          chosen = next;
+        },
+      },
+    });
+
+    await getByRole('button', { name: 'X axis' }).click();
+
+    expect(chosen).toEqual(['/chamber/filtration_fan_pwm', '/axis/x']);
+  });
+
+  // Speed is a percentage too, and it still belongs on the main axis. Only
+  // the fan has the fixed 0 to 100 % axis.
+  it('keeps the main axis in its unit beside the filtration fan PWM', async () => {
+    let chosen: readonly string[] = [];
+
+    const { getByRole } = await render(PrinterHistoryPanel, {
+      props: {
+        facts: nothing,
+        samples: {
+          ...noSeries,
+          series: {
+            '/tools/0/nozzle_temp': points,
+            '/chamber/filtration_fan_pwm': points,
+            '/speed': points,
+          },
+        },
+        drawn: ['/tools/0/nozzle_temp', '/chamber/filtration_fan_pwm'],
+        onDrawnChange: (next: readonly string[]) => {
+          chosen = next;
+        },
+      },
+    });
+
+    await getByRole('button', { name: 'Speed' }).click();
+
+    expect(chosen).toEqual(['/chamber/filtration_fan_pwm', '/speed']);
+  });
+
+  it('names the filtration fan PWM last in the legend', async () => {
+    const { container } = await render(PrinterHistoryPanel, {
+      props: {
+        facts: nothing,
+        samples: {
+          ...noSeries,
+          series: {
+            '/tools/0/nozzle_temp': points,
+            '/chamber/filtration_fan_pwm': points,
+            '/temperature/bed': points,
+            '/speed': points,
+          },
+        },
+        onDrawnChange: () => undefined,
+      },
+    });
+
+    const legend = [
+      ...container.querySelectorAll('ul[aria-label="Readings drawn"] button'),
+    ].map((one) => one.textContent.trim());
+    expect(legend.at(-1)).toBe('Filtration fan PWM');
+    expect(legend).toHaveLength(4);
+  });
+
+  it('draws the 0 to 100 % axis only while the filtration fan PWM is drawn', async () => {
+    const series = {
+      '/tools/0/nozzle_temp': points,
+      '/chamber/filtration_fan_pwm': points.map((one) => ({
+        ...one,
+        value: 40,
+      })),
+    };
+    const off = await render(PrinterHistoryPanel, {
+      props: {
+        facts: nothing,
+        samples: { ...noSeries, series },
+        drawn: ['/tools/0/nozzle_temp'],
+      },
+    });
+    expect(
+      off.container.querySelectorAll('[data-slot="line-chart-end-value"]'),
+    ).toHaveLength(0);
+    await off.unmount();
+
+    const { container } = await render(PrinterHistoryPanel, {
+      props: {
+        facts: nothing,
+        samples: { ...noSeries, series },
+        drawn: ['/tools/0/nozzle_temp', '/chamber/filtration_fan_pwm'],
+      },
+    });
+    expect(
+      container.querySelectorAll('[data-slot="line-chart-end-value"]'),
+    ).toHaveLength(11);
+    // The temperature axis still measures the temperature alone.
+    const lowest = Math.min(
+      ...[...container.querySelectorAll('[data-slot="line-chart-value"]')].map(
+        (one) => Number.parseFloat(one.textContent),
+      ),
+    );
+    expect(lowest).toBeGreaterThanOrEqual(190);
+  });
+
   // A remembered reading this build cannot draw is dropped from the choice and
   // not only from the legend. Left in the choice it was invisible and still
   // counted: every later toggle read it as a reading in another unit, so

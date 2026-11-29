@@ -17,6 +17,7 @@
     highestOf,
     latestOf,
     lowestOf,
+    onEndAxis,
     plotOf,
     valueText,
     xLabel,
@@ -29,6 +30,7 @@
     series,
     label,
     unit,
+    endAxis,
     minStep,
     zeroBaseline,
     threshold,
@@ -57,6 +59,7 @@
     plotOf({
       drawn,
       unit,
+      endAxis,
       minStep,
       zeroBaseline,
       threshold,
@@ -67,9 +70,20 @@
   );
   const xTicks = $derived(timeTicks(plot.xRange[0], plot.xRange[1]));
 
+  // The end axis is drawn while a line measured on it is turned on, even
+  // before that line has a reading, so the axis a reader asked for is there.
+  const endScale = $derived(
+    series.some((one) => one.hidden !== true && onEndAxis(one, endAxis))
+      ? plot.endScale
+      : undefined,
+  );
+
   const summary = $derived(
     drawn.map((one) => {
-      const own = one.unit ?? unit;
+      const own =
+        one.unit ??
+        (onEndAxis(one, endAxis) ? endAxis?.unit : undefined) ??
+        unit;
 
       return {
         id: one.id,
@@ -90,7 +104,7 @@
     aria-label={label}
     class="flex h-64 w-full text-xs text-muted-foreground"
   >
-    {#if drawn.length > 0}
+    {#if plot.main.length > 0}
       <div class="grid flex-none pe-2 pbs-4 pbe-8">
         {#each plot.yScale.ticks as tick (tick)}
           <span
@@ -109,7 +123,7 @@
           aria-hidden="true"
           class="absolute inset-0 size-full overflow-visible rtl:-scale-x-100"
         >
-          {#if drawn.length > 0}
+          {#if plot.main.length > 0}
             {#each plot.yScale.ticks as tick (tick)}
               <line
                 x1="0"
@@ -130,7 +144,7 @@
               class="fill-muted"
             />
           {/each}
-          {#if threshold !== undefined && drawn.length > 0}
+          {#if threshold !== undefined && plot.main.length > 0}
             <line
               data-slot="line-chart-threshold"
               x1="0"
@@ -164,8 +178,8 @@
             {#each line.dots as dot, index (index)}
               {#if dot}
                 <circle
-                  cx="{plot.xAt(dot.at) * 100}%"
-                  cy="{plot.yAt(dot.value) * 100}%"
+                  cx="{dot.x * 100}%"
+                  cy="{dot.y * 100}%"
                   r="3"
                   data-slot="line-chart-series"
                   class={['stroke-none', hueOf(line.id)?.fill]}
@@ -185,13 +199,24 @@
             />
             {#if flag.nearest}
               <circle
-                cx="{plot.xAt(flag.nearest.at) * 100}%"
-                cy="{plot.yAt(flag.nearest.value) * 100}%"
+                cx="{flag.nearest.x * 100}%"
+                cy="{flag.nearest.y * 100}%"
                 r="4"
                 class="fill-destructive-text stroke-none"
               />
             {/if}
           {/each}
+          {#if endScale !== undefined}
+            <!-- The end axis has a line along its edge and no grid line. -->
+            <line
+              data-slot="line-chart-end-axis"
+              x1="100%"
+              x2="100%"
+              y1="0"
+              y2="100%"
+              class="stroke-muted-foreground"
+            />
+          {/if}
         </svg>
         {#each xTicks as tick, index (tick.at)}
           <!-- Every second label is left out where the plot is narrow. -->
@@ -208,6 +233,22 @@
         {/each}
       </div>
     </div>
+    {#if endScale !== undefined}
+      <!-- Each label carries its tick, so the tick touches the axis line. -->
+      <div class="grid flex-none pbs-4 pbe-8">
+        {#each endScale.ticks as tick (tick)}
+          <span
+            data-slot="line-chart-end-value"
+            class="tick-y relative col-start-1 row-start-1 flex items-center gap-1 self-start tabular-nums"
+            style="--at: {plot.endAt(tick)}"
+          >
+            <span aria-hidden="true" class="h-px w-1.5 bg-muted-foreground"
+            ></span>
+            {valueText(tick, endAxis?.unit)}
+          </span>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   {#if summary.length > 0}

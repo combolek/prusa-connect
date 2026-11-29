@@ -307,6 +307,7 @@ export {
 export { Label, type LabelProps, type LabelVariant } from './label';
 export {
   chartPalette,
+  type ChartAxis,
   type ChartMarker,
   type ChartRegion,
   type ChartSeries,

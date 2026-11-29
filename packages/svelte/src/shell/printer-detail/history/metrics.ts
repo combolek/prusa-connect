@@ -11,6 +11,7 @@ import {
   AXIS_Z_PATH,
   BED_PATH,
   BED_TARGET_PATH,
+  CHAMBER_FILTRATION_FAN_PWM_PATH,
   CHAMBER_PATH,
   CHAMBER_TARGET_PATH,
   FLOW_PATH,
@@ -18,6 +19,7 @@ import {
   SPEED_PATH,
 } from '../../../domain';
 import { t } from '../../../i18n';
+import type { ChartAxis } from '../../../primitives';
 
 const CELSIUS = '°C';
 const MILLIMETRE = 'mm';
@@ -44,7 +46,32 @@ const READINGS: Readonly<Record<string, Reading>> = {
   [AXIS_Z_PATH]: { key: 'printerDetailHistory.metric.axisZ', unit: MILLIMETRE },
   [SPEED_PATH]: { key: 'printerDetailHistory.metric.speed', unit: PERCENT },
   [FLOW_PATH]: { key: 'printerDetailHistory.metric.flow', unit: PERCENT },
+  [CHAMBER_FILTRATION_FAN_PWM_PATH]: {
+    key: 'printerDetailHistory.metric.filtrationFanPwm',
+    unit: PERCENT,
+  },
 };
+
+/**
+ * The readings drawn on the chart's second axis, at its end side. A fan's PWM
+ * is a share of its full power, so it is read against 0 to 100 % beside a
+ * temperature rather than in place of one.
+ */
+const END_AXIS_METRICS: ReadonlySet<string> = new Set([
+  CHAMBER_FILTRATION_FAN_PWM_PATH,
+]);
+
+/** The second axis: 0 to 100 %, labelled every 10 %. */
+export const END_AXIS: ChartAxis = {
+  unit: PERCENT,
+  low: 0,
+  high: 100,
+  step: 10,
+};
+
+/** True for a reading the chart draws on its second axis. */
+export const isEndAxisMetric = (metric: string): boolean =>
+  END_AXIS_METRICS.has(metric);
 
 /**
  * What the chart draws before a reader has chosen. Two readings in one unit,

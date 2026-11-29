@@ -22,6 +22,8 @@
   import HistoryLog from './history-log.svelte';
   import {
     DEFAULT_CHART_METRICS,
+    END_AXIS,
+    isEndAxisMetric,
     metricLabel,
     metricUnit,
     minStepOf,
@@ -157,12 +159,16 @@
   // A chosen reading stays in the legend while it has nothing to draw, so it
   // can still be turned off. The order is fixed, defaults first and then by
   // path, so a line keeps its colour and its place from one load to the next.
+  // The readings on the end axis come last, as that axis is at the end.
   const metrics = $derived(
     [...new Set([...offered, ...chosen])].sort((a, b) => {
-      const rank = (one: string): number =>
-        DEFAULT_CHART_METRICS.includes(one)
+      const rank = (one: string): number => {
+        if (isEndAxisMetric(one)) return DEFAULT_CHART_METRICS.length + 1;
+
+        return DEFAULT_CHART_METRICS.includes(one)
           ? DEFAULT_CHART_METRICS.indexOf(one)
           : DEFAULT_CHART_METRICS.length;
+      };
 
       return rank(a) - rank(b) || a.localeCompare(b, 'en');
     }),
@@ -173,6 +179,7 @@
       id: metric,
       label: metricLabel(metric),
       unit: metricUnit(metric),
+      axis: isEndAxisMetric(metric) ? 'end' : undefined,
       hidden: !chosen.includes(metric),
       points: pointsOf(metric),
     })),
@@ -182,21 +189,30 @@
     chartSeries.some((one) => !one.hidden && one.points.length > 0),
   );
 
+  // The unit of the main axis. A reading on the end axis has its own.
   const unit = $derived(
-    sharedUnit(chartSeries.filter((one) => !one.hidden).map((one) => one.id)),
+    sharedUnit(
+      chartSeries
+        .filter((one) => !one.hidden && one.axis !== 'end')
+        .map((one) => one.id),
+    ),
   );
 
-  // The chart has one value axis, so it draws one unit at a time. A reading
-  // in the unit already drawn joins the others; one in another unit takes
-  // their place.
+  // The main value axis draws one unit at a time. A reading in the unit
+  // already drawn joins the others; one in another unit takes their place.
+  // A reading on the end axis has a range of its own. It is added and
+  // removed beside whatever the main axis draws, and it stays when the main
+  // axis changes unit.
   const toggled = (id: string): readonly string[] => {
     if (chosen.includes(id)) return chosen.filter((one) => one !== id);
+    if (isEndAxisMetric(id)) return [...chosen, id];
 
     const own = metricUnit(id);
+    const main = chosen.filter((one) => !isEndAxisMetric(one));
 
-    return chosen.every((one) => metricUnit(one) === own)
+    return main.every((one) => metricUnit(one) === own)
       ? [...chosen, id]
-      : [id];
+      : [...chosen.filter(isEndAxisMetric), id];
   };
 
   // Both halves answered, neither holds anything and neither failed, so one
@@ -295,6 +311,7 @@
             series={chartSeries}
             {xDomain}
             {unit}
+            endAxis={END_AXIS}
             minStep={minStepOf(unit)}
             label={t('printerDetailHistory.chart.heading')}
             legendLabel={t('printerDetailHistory.chart.legend')}

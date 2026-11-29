@@ -1,5 +1,6 @@
 export { default as LineChart } from './line-chart.svelte';
 export type {
+  ChartAxis,
   ChartMarker,
   ChartRegion,
   ChartSeries,

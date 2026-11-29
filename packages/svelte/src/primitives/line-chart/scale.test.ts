@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { timeTicks, valueScale } from './scale';
+import { fixedScale, timeTicks, valueScale } from './scale';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -162,5 +162,24 @@ describe('timeTicks', () => {
     for (const span of [7 * MINUTE, 3 * HOUR, 40 * HOUR, 90 * 24 * HOUR]) {
       expect(timeTicks(from, from + span).length).toBeLessThanOrEqual(6);
     }
+  });
+});
+
+describe('fixedScale', () => {
+  it('spans its own range whatever the values, with a tick at every step', () => {
+    expect(fixedScale(0, 100, 10)).toEqual({
+      low: 0,
+      high: 100,
+      ticks: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+    });
+  });
+
+  it('ends at its top even where the step does not reach it evenly', () => {
+    expect(fixedScale(0, 1, 0.3).ticks).toEqual([0, 0.3, 0.6, 0.9, 1]);
+  });
+
+  it('falls back to a unit range for a range or a step it cannot draw', () => {
+    expect(fixedScale(5, 5, 1).ticks).toEqual([0, 1]);
+    expect(fixedScale(0, 100, 0).ticks).toEqual([0, 1]);
   });
 });

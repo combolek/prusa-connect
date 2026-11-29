@@ -68,6 +68,24 @@
   />
 </Story>
 
+<Story name="End Axis" asChild>
+  <LineChart
+    label="Nozzle temperature and fan PWM over the last two hours"
+    unit="°C"
+    endAxis={{ unit: '%', low: 0, high: 100, step: 10 }}
+    series={[
+      { id: 'nozzle', label: 'Nozzle', points: nozzle },
+      {
+        id: 'fan',
+        label: 'Fan PWM',
+        unit: '%',
+        axis: 'end',
+        points: wave(40, 20, 30),
+      },
+    ]}
+  />
+</Story>
+
 <Story name="One Reading" asChild>
   <LineChart
     label="Nozzle temperature, one reading so far"
