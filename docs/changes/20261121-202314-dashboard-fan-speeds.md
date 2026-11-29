@@ -7,6 +7,10 @@
 - [sdk] connectorapi names the PWM of a head's two fans: the tool members PrintFanPWM and HeatbreakFanPWM, and the fields of the same names on Tool. A driver writes them in percent, from 0 to 100.
 - Each fan on a dashboard's Printer card shows its PWM before its speed, such as 15% / 700 rpm, when the printer reports it. A box too narrow for both breaks the line after the slash.
 
+### Changed
+- In the chamber controls on a printer's page, Manual now starts at the PWM the fan runs at on Auto, when the printer reports it. Before, it started at the last manual speed, or at full speed, so the fan could change speed at once. A fan that stands still on Auto starts Manual at 0, and the control stays in Manual.
+- In Manual, the chamber fan slider on a printer's page now shows the PWM the fan runs at, when the printer reports it, and follows it as it changes. Before, it showed the target, and the firmware can run a fan faster than its target, such as at its minimum PWM. After a change the slider keeps the new speed until the PWM follows it, for up to 3 seconds.
+
 ### Fixed
 - The nozzle, bed and chamber temperatures on a dashboard's Printer card now update live. Before, they showed the readings from when the page was opened.
 - The sliders on a printer's page, such as the chamber fan, the chamber light and the print speed, now show the value the printer reports after a change. Before, when the printer reported the value the slider had before the change, the slider showed the changed value again.

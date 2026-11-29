@@ -704,6 +704,192 @@ describe('PrinterControlsPanel', () => {
     );
   });
 
+  // On Auto the printer sets the fan's speed itself. Manual starts at the PWM
+  // the fan runs at now, so the fan does not jump to full speed.
+  it('starts Manual from Auto at the PWM the chamber fans run at', async () => {
+    const pwm = 35;
+    const onCommand = vi.fn();
+    await render(PrinterControlsPanel, {
+      props: props({
+        commands: { onCommand },
+        telemetry: {
+          value: (path) =>
+            ({
+              ...READINGS,
+              '/chamber/fan_pwm_target': -1,
+              '/chamber/fan_pwm': pwm,
+            })[path],
+          points: () => [],
+        },
+      }),
+    });
+
+    await expect
+      .element(page.getByRole('radio', { name: 'Auto' }))
+      .toBeChecked();
+    await page.getByRole('radio', { name: 'Manual' }).click();
+
+    expect(onCommand).toHaveBeenLastCalledWith(
+      'core.command.set_chamber_fan_target',
+      { 'chamber.fan_pwm_target': '35' },
+    );
+    await expect
+      .element(page.getByRole('slider', { name: 'Chamber fan speed' }))
+      .toHaveAttribute('aria-valuenow', '35');
+  });
+
+  // A fan that stands still on Auto starts Manual at 0. On the wire that is
+  // the target of Off, and the control stays in Manual when the printer
+  // reports it. Off and back to Manual returns to the last speed above Off.
+  it('starts Manual from a still fan on Auto at 0 and stays in Manual', async () => {
+    let target = $state(-1);
+    const onCommand = vi.fn(
+      (_verb: string, args?: Readonly<Record<string, string>>) => {
+        target = Number(args?.['chamber.fan_pwm_target']);
+      },
+    );
+    await render(PrinterControlsPanel, {
+      props: props({
+        commands: { onCommand },
+        telemetry: {
+          value: (path) =>
+            ({
+              ...READINGS,
+              '/chamber/fan_pwm_target': target,
+              '/chamber/fan_pwm': 0,
+            })[path],
+          points: () => [],
+        },
+      }),
+    });
+
+    await page.getByRole('radio', { name: 'Manual' }).click();
+
+    expect(onCommand).toHaveBeenLastCalledWith(
+      'core.command.set_chamber_fan_target',
+      { 'chamber.fan_pwm_target': '0' },
+    );
+    expect(target).toBe(0);
+    await expect
+      .element(page.getByRole('slider', { name: 'Chamber fan speed' }))
+      .toHaveAttribute('aria-valuenow', '0');
+    await expect
+      .element(page.getByRole('radio', { name: 'Manual' }))
+      .toBeChecked();
+
+    await page.getByRole('radio', { name: 'Off' }).click();
+    await expect
+      .element(page.getByRole('radio', { name: 'Off' }))
+      .toBeChecked();
+    await page.getByRole('radio', { name: 'Manual' }).click();
+
+    expect(onCommand).toHaveBeenLastCalledWith(
+      'core.command.set_chamber_fan_target',
+      { 'chamber.fan_pwm_target': '100' },
+    );
+  });
+
+  // Firmware that reports no PWM leaves Manual at the last speed, which is full
+  // speed before any.
+  it('starts Manual from Auto at full speed without a PWM', async () => {
+    const onCommand = vi.fn();
+    await render(PrinterControlsPanel, {
+      props: props({
+        commands: { onCommand },
+        telemetry: {
+          value: (path) =>
+            ({ ...READINGS, '/chamber/fan_pwm_target': -1 })[path],
+          points: () => [],
+        },
+      }),
+    });
+
+    await page.getByRole('radio', { name: 'Manual' }).click();
+
+    expect(onCommand).toHaveBeenLastCalledWith(
+      'core.command.set_chamber_fan_target',
+      { 'chamber.fan_pwm_target': '100' },
+    );
+  });
+
+  // In Manual the slider shows the PWM the fans run at. The firmware runs a
+  // low target at its minimum, and the PWM moves while the target stays.
+  it('shows the PWM a manual chamber fan runs at', async () => {
+    let pwm = $state(16);
+    await render(PrinterControlsPanel, {
+      props: props({
+        telemetry: {
+          value: (path) =>
+            ({
+              ...READINGS,
+              '/chamber/fan_pwm_target': 1,
+              '/chamber/fan_pwm': pwm,
+            })[path],
+          points: () => [],
+        },
+      }),
+    });
+
+    const slider = page.getByRole('slider', { name: 'Chamber fan speed' });
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '16');
+    pwm = 39;
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '39');
+  });
+
+  // The printer reports a new target before the PWM it gives the fan, so the
+  // slider keeps a pick over the old PWM. It shows the PWM once that changes,
+  // or once the hold ends.
+  it('keeps a picked chamber fan speed until the PWM follows it', async () => {
+    let target = $state(1);
+    let pwm = $state(16);
+    const onCommand = vi.fn(
+      (_verb: string, args?: Readonly<Record<string, string>>) => {
+        target = Number(args?.['chamber.fan_pwm_target']);
+      },
+    );
+    await render(PrinterControlsPanel, {
+      props: props({
+        commands: { onCommand },
+        telemetry: {
+          value: (path) =>
+            ({
+              ...READINGS,
+              '/chamber/fan_pwm_target': target,
+              '/chamber/fan_pwm': pwm,
+            })[path],
+          points: () => [],
+        },
+      }),
+    });
+
+    const slider = page.getByRole('slider', { name: 'Chamber fan speed' });
+    const field = page.getByRole('spinbutton', {
+      name: 'Chamber fan speed, %',
+    });
+    await field.fill('50');
+    await userEvent.keyboard('{Enter}');
+
+    expect(target).toBe(50);
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '50');
+    pwm = 50;
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '50');
+
+    // A PWM that changes ends the hold at once: the firmware runs a target
+    // of 5 at its minimum of 16.
+    await field.fill('5');
+    await userEvent.keyboard('{Enter}');
+    pwm = 16;
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '16');
+
+    // A pick the PWM does not follow shows until the hold ends.
+    await field.fill('5');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(slider).toHaveAttribute('aria-valuenow', '5');
+    await expect
+      .element(slider, { timeout: 5000 })
+      .toHaveAttribute('aria-valuenow', '16');
+  });
+
   // With the official filter the filtration fan cools the chamber and holds
   // its target, and the cooling fans stand still on Auto. So the control reads
   // and sets the filtration fan, and its note follows that fan's mode.
@@ -716,6 +902,8 @@ describe('PrinterControlsPanel', () => {
           '/chamber/fan_pwm_target': -1,
           '/chamber/filtration_fan_pwm_target': 40,
           '/chamber/filtration_fan_rpm': 2350,
+          '/chamber/filtration_fan_pwm': 62,
+          '/chamber/fan_pwm': 0,
           '/temperature/chamber_target': 67,
         })[path],
       points: () => [],
@@ -741,9 +929,10 @@ describe('PrinterControlsPanel', () => {
     await expect
       .element(page.getByRole('radio', { name: 'Manual' }))
       .toBeChecked();
+    // The slider shows the PWM the filtration fan runs at, not its target.
     await expect
       .element(page.getByRole('slider', { name: 'Filtration fan speed' }))
-      .toHaveAttribute('aria-valuenow', '40');
+      .toHaveAttribute('aria-valuenow', '62');
     await expect
       .element(
         page.getByText(
@@ -757,6 +946,15 @@ describe('PrinterControlsPanel', () => {
     expect(onCommand).toHaveBeenLastCalledWith(
       'core.command.set_chamber_filtration_fan_target',
       { 'chamber.filtration_fan_pwm_target': '-1' },
+    );
+
+    // From Auto, Manual starts at the filtration fan's own PWM, not at the
+    // cooling fans'.
+    await page.getByRole('radio', { name: 'Manual' }).click();
+
+    expect(onCommand).toHaveBeenLastCalledWith(
+      'core.command.set_chamber_filtration_fan_target',
+      { 'chamber.filtration_fan_pwm_target': '62' },
     );
 
     // A printer that reports the fan and has no setter for it gets no fan
